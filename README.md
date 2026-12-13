@@ -2,6 +2,33 @@
 
 A zero-dependency Windows desktop control panel for **ZTE ZXHN F670L / F670L1FXS** routers (Telmex Infinitum firmware), built with pure Node.js. It replaces the router's slow legacy web interface with a fast native-style app window offering real-time device monitoring, dual-stack internet cutoffs, guest anti-gaming rules, schedules, Wi-Fi QR sharing, and live GPON fiber telemetry.
 
+![ping-reaper Devices Dashboard](docs/01-devices.png)
+
+---
+
+## Screenshots
+
+<details>
+<summary><strong>Schedules, URL Filtering & Active Firewall Rules</strong></summary>
+
+![Schedules and URL Filtering](docs/02-schedules-urls.png)
+
+</details>
+
+<details open>
+<summary><strong>Wi-Fi Radios, Dual-Band Guest Network, QR & Guest Anti-Gaming Mode</strong></summary>
+
+![Wi-Fi, Guest Network, QR and Anti-Gaming Mode](docs/03-wifi-guest-antigame.png)
+
+</details>
+
+<details>
+<summary><strong>GPON Fiber Optical Diagnostics, CPU/RAM & Dual-Stack WAN</strong></summary>
+
+![GPON Fiber and Router Health](docs/04-gpon-health.png)
+
+</details>
+
 ---
 
 ## Features
