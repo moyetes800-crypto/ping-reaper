@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Control Wi-Fi v4.0 — ZTE ZXHN F670L1FXS</title>
+<link rel="icon" type="image/png" href="/icon.png" />
+<style>
+  :root {
+    --bg: #070b14;
+    --surface: #0f172a;
+    --surface-2: #151f33;
+    --surface-hover: #1b2942;
+    --border: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(148, 163, 184, 0.26);
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --blue: #38bdf8;
+    --blue-bg: rgba(56, 189, 248, 0.12);
+    --violet: #a78bfa;
+    --violet-bg: rgba(167, 139, 250, 0.14);
+    --green: #22c55e;
+    --green-bg: rgba(34, 197, 94, 0.14);
+    --red: #f43f5e;
+    --red-bg: rgba(244, 63, 94, 0.14);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.14);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: radial-gradient(1200px 600px at 12% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+                radial-gradient(900px 500px at 90% -15%, rgba(167, 139, 250, 0.08), transparent 55%),
+                var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex; flex-direction: column; height: 100vh;
+    max-width: 1220px; margin: 0 auto;
+    padding: 15px 20px 12px 20px; gap: 12px;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 40px; height: 40px; border-radius: 11px;
+    background: linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%);
+    display: grid; place-items: center;
+    box-shadow: 0 6px 20px rgba(14, 165, 233, 0.32); flex-shrink: 0;
+  }
+  .brand-title { display: flex; align-items: center; gap: 8px; font-size: 16.5px; font-weight: 700; }
+  .ver-pill {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    background: linear-gradient(135deg, rgba(56,189,248,0.18), rgba(167,139,250,0.18));
+    color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.32);
+  }
+  .brand-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .radio-pill {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 10.8px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text-muted);
+  }
+  .radio-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+
+  /* Main Navigation Bar */
+  .nav-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 5px; border-radius: 13px;
+  }
+  .nav-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .nav-tab {
+    display: inline-flex; align-items: center; gap: 7px;
+    border: none; background: transparent; color: var(--text-muted);
+    font-family: inherit; font-size: 12.5px; font-weight: 600;
+    padding: 8px 14px; border-radius: 9px; cursor: pointer; transition: all 0.16s;
+  }
+  .nav-tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .nav-tab.active {
+    background: linear-gradient(135deg, rgba(14,165,233,0.18), rgba(99,102,241,0.18));
+    color: #fff; border: 1px solid rgba(56, 189, 248, 0.28);
+  }
+  .nav-badge {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.10); color: var(--text);
+  }
+  .nav-badge.alert { background: var(--red); color: #fff; }
+  .nav-badge.warn { background: var(--amber); color: #0f172a; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    padding: 7.5px 12px; border-radius: 9px; cursor: pointer;
+    transition: all 0.15s ease; user-select: none;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: rgba(56, 189, 248, 0.35);
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+  }
+  .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #0ea5e9, #3b82f6); }
+  .btn-green { background: var(--green-bg); border-color: rgba(34, 197, 94, 0.35); color: #86efac; }
+  .btn-green:hover:not(:disabled) { background: rgba(34, 197, 94, 0.24); color: #fff; }
+  .btn-danger-ghost { background: var(--red-bg); border-color: rgba(244, 63, 94, 0.30); color: #fda4af; }
+  .btn-danger-ghost:hover:not(:disabled) { background: rgba(244, 63, 94, 0.25); color: #fff; }
+  .btn-amber { background: var(--amber-bg); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; }
+  .btn-sm { padding: 5px 9px; font-size: 11.5px; border-radius: 8px; }
+  .btn-icon { padding: 7.5px 9px; }
+
+  .auto-wrap {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 9px; cursor: pointer;
+  }
+  .auto-wrap input { accent-color: var(--blue); cursor: pointer; margin: 0; }
+
+  /* Views */
+  .view-container { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
+  .view-container::-webkit-scrollbar { width: 6px; }
+  .view-container::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.22); border-radius: 999px; }
+  .view { display: none; flex-direction: column; gap: 12px; }
+  .view.active { display: flex; }
+
+  /* Intruder Banner */
+  .alert-banner {
+    display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(244, 63, 94, 0.12));
+    border: 1px solid rgba(245, 158, 11, 0.42);
+    border-radius: 12px; padding: 10px 14px; font-size: 12.5px;
+  }
+  .alert-banner.show { display: flex; }
+
+  /* KPI Strip */
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kpi {
+    background: linear-gradient(180deg, rgba(21, 31, 51, 0.9), rgba(15, 23, 42, 0.96));
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .kpi-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); }
+  .kpi-val { font-size: 22px; font-weight: 700; margin: 3px 0 2px 0; letter-spacing: -0.4px; }
+  .kpi-sub { font-size: 11px; color: var(--text-dim); }
+  .kpi.has-blocked { border-color: rgba(244, 63, 94, 0.4); background: linear-gradient(180deg, rgba(244, 63, 94, 0.12), rgba(15, 23, 42, 0.95)); }
+  .kpi.has-blocked .kpi-val { color: #fb7185; }
+  .kpi-actions { display: flex; gap: 6px; margin-top: 5px; }
+  .kpi-actions .btn { flex: 1; padding: 6px 7px; font-size: 11px; }
+
+  /* Toolbar */
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 3px; background: var(--surface); border: 1px solid var(--border); padding: 4px; border-radius: 10px; }
+  .tab {
+    border: none; background: transparent; color: var(--text-muted);
+    font-family: inherit; font-size: 11.8px; font-weight: 600;
+    padding: 5px 11px; border-radius: 7px; cursor: pointer; transition: all 0.15s;
+  }
+  .tab.active { background: var(--surface-hover); color: var(--text); }
+  .toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .search-box { position: relative; width: 240px; }
+  .search-box svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-dim); pointer-events: none; }
+  .search-box input, .select-dark {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    font-family: inherit; font-size: 12px; border-radius: 9px; outline: none;
+  }
+  .search-box input { width: 100%; padding: 7px 10px 7px 31px; }
+  .select-dark { padding: 7px 10px; cursor: pointer; }
+  .search-box input:focus, .select-dark:focus { border-color: var(--blue); }
+
+  /* Device Cards */
+  .device-list { display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    background: linear-gradient(180deg, rgba(21, 31, 51, 0.72), rgba(15, 23, 42, 0.92));
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 15px;
+    display: grid;
+    grid-template-columns: 42px minmax(210px, 1.35fr) minmax(170px, 0.95fr) minmax(140px, 0.75fr) auto;
+    align-items: center; gap: 12px; transition: all 0.16s ease;
+  }
+  .card:hover { border-color: var(--border-strong); background: linear-gradient(180deg, rgba(26, 39, 64, 0.85), rgba(15, 23, 42, 0.95)); }
+  .card.is-blocked { border-color: rgba(244, 63, 94, 0.42); background: linear-gradient(90deg, rgba(244, 63, 94, 0.11), rgba(15, 23, 42, 0.94) 45%); box-shadow: inset 3px 0 0 var(--red); }
+  .card.is-me { border-color: rgba(56, 189, 248, 0.35); box-shadow: inset 3px 0 0 var(--blue); }
+  .card.is-unknown { border-color: rgba(245, 158, 11, 0.42); box-shadow: inset 3px 0 0 var(--amber); }
+
+  .dev-avatar {
+    width: 42px; height: 42px; border-radius: 11px;
+    background: rgba(148, 163, 184, 0.10); border: 1px solid var(--border);
+    display: grid; place-items: center; color: var(--blue);
+  }
+  .card.is-blocked .dev-avatar { background: var(--red-bg); border-color: rgba(244, 63, 94, 0.3); color: var(--red); }
+  .card.is-unknown .dev-avatar { background: var(--amber-bg); border-color: rgba(245, 158, 11, 0.35); color: var(--amber); }
+
+  .dev-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dev-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
+  .dev-host-sub { font-size: 11px; color: var(--text-dim); }
+  .mini-icon-btn {
+    border: none; background: transparent; color: var(--text-dim); cursor: pointer;
+    padding: 3px; border-radius: 6px; display: inline-flex; align-items: center; transition: all 0.15s;
+  }
+  .mini-icon-btn:hover { color: var(--blue); background: var(--blue-bg); }
+  .mini-icon-btn.trusted { color: var(--green); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  }
+  .pill-me { background: var(--blue-bg); color: var(--blue); }
+  .pill-5g { background: var(--violet-bg); color: var(--violet); }
+  .pill-24g { background: var(--blue-bg); color: var(--blue); }
+  .pill-off { background: rgba(148,163,184,0.12); color: var(--text-muted); }
+  .pill-warn { background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+  .pill-layer { background: var(--red-bg); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.28); }
+  .pill-game { background: rgba(167, 139, 250, 0.16); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.42); }
+  .pill-guest { background: rgba(34, 197, 94, 0.14); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.34); }
+  .pill-timer { background: rgba(245, 158, 11, 0.18); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.35); font-family: Consolas, monospace; }
+  .btn-icon.game-on { background: rgba(167, 139, 250, 0.22); border-color: rgba(167, 139, 250, 0.55); color: #ddd6fe; }
+  .preset-chip.on { background: rgba(167, 139, 250, 0.18); border-color: rgba(167, 139, 250, 0.55); color: #ede9fe; }
+  .policy-box {
+    background: rgba(11, 18, 32, 0.72); border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px 14px;
+  }
+  .policy-note {
+    margin-top: 10px; font-size: 11.5px; color: var(--text-muted);
+    background: rgba(56, 189, 248, 0.07); border: 1px solid rgba(56, 189, 248, 0.2);
+    border-radius: 9px; padding: 8px 11px; line-height: 1.45;
+  }
+
+  .dev-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: 11px; color: var(--text-muted); }
+  .chip {
+    font-family: "Cascadia Code", Consolas, monospace; font-size: 10.5px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(148,163,184,0.12);
+    padding: 1px 6px; border-radius: 5px; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--blue); color: var(--text); }
+
+  /* Telemetry + Traffic */
+  .telemetry { display: flex; align-items: center; gap: 10px; }
+  .sig-bars { display: flex; align-items: flex-end; gap: 2px; height: 17px; }
+  .sig-bars span { width: 3.5px; border-radius: 2px; background: rgba(148, 163, 184, 0.18); }
+  .sig-bars span:nth-child(1) { height: 5px; }
+  .sig-bars span:nth-child(2) { height: 8.5px; }
+  .sig-bars span:nth-child(3) { height: 12.5px; }
+  .sig-bars span:nth-child(4) { height: 17px; }
+  .sig-good span.on { background: var(--green); }
+  .sig-med  span.on { background: var(--amber); }
+  .sig-low  span.on { background: var(--red); }
+  .sig-text { font-size: 11px; line-height: 1.3; }
+  .sig-text strong { color: var(--text); }
+  .sig-text div { color: var(--text-dim); font-size: 10.5px; }
+
+  .traffic-col { font-size: 11px; }
+  .traffic-speeds { display: flex; align-items: center; gap: 7px; font-family: Consolas, monospace; font-size: 11px; }
+  .traffic-down { color: #38bdf8; font-weight: 700; }
+  .traffic-up { color: #a78bfa; }
+  .traffic-bar-track { height: 5px; background: rgba(148,163,184,0.14); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+  .traffic-bar-fill { height: 100%; background: linear-gradient(90deg, #0ea5e9, #a78bfa); border-radius: 999px; transition: width 0.4s ease; }
+  .traffic-total { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+
+  /* Action Controls */
+  .card-action { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+  .toggle-btn {
+    min-width: 132px; display: inline-flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 6.5px 10px 6.5px 12px; border-radius: 999px;
+    font-family: inherit; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; transition: all 0.18s ease; border: 1px solid transparent;
+  }
+  .toggle-btn.online { background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.32); color: #4ade80; }
+  .toggle-btn.online:hover:not(:disabled) { background: rgba(244, 63, 94, 0.18); border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+  .toggle-btn.blocked { background: rgba(244, 63, 94, 0.20); border-color: rgba(244, 63, 94, 0.55); color: #fda4af; box-shadow: 0 0 16px rgba(244, 63, 94, 0.20); }
+  .toggle-btn.blocked:hover:not(:disabled) { background: rgba(34, 197, 94, 0.18); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+  .toggle-btn.protected { background: rgba(56, 189, 248, 0.10); border-color: rgba(56, 189, 248, 0.25); color: var(--blue); cursor: default; justify-content: center; }
+  .toggle-btn:disabled { opacity: 0.65; cursor: wait; }
+  .switch-track { width: 28px; height: 16px; border-radius: 999px; position: relative; transition: background 0.2s; flex-shrink: 0; }
+  .toggle-btn.online .switch-track { background: var(--green); }
+  .toggle-btn.blocked .switch-track { background: var(--red); }
+  .switch-knob { width: 12px; height: 12px; border-radius: 50%; background: #fff; position: absolute; top: 2px; transition: left 0.2s; }
+  .toggle-btn.online .switch-knob { left: 14px; }
+  .toggle-btn.blocked .switch-knob { left: 2px; }
+
+  /* Panels & Grids for Tabs 2, 3, 4 */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .panel {
+    background: linear-gradient(180deg, rgba(21, 31, 51, 0.82), rgba(15, 23, 42, 0.95));
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px;
+  }
+  .panel h3 { margin: 0 0 4px 0; font-size: 14.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .panel .sub { font-size: 12px; color: var(--text-muted); margin: 0 0 12px 0; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+  .field input[type="text"], .field input[type="password"], .field input[type="time"], .field select, .field textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--border-strong);
+    color: var(--text); font-family: inherit; font-size: 12.5px;
+    padding: 8px 11px; border-radius: 9px; outline: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); }
+
+  .day-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+  .day-pill {
+    padding: 5px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text-muted);
+    cursor: pointer; user-select: none; transition: all 0.14s;
+  }
+  .day-pill.on { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+
+  .preset-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .preset-chip {
+    padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--text-muted);
+    cursor: pointer; transition: all 0.14s;
+  }
+  .preset-chip:hover { border-color: var(--blue); color: var(--text); background: var(--blue-bg); }
+
+  .rule-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 11px 13px; border-radius: 11px;
+    background: rgba(7, 11, 20, 0.55); border: 1px solid var(--border); margin-bottom: 8px;
+  }
+  .rule-item:last-child { margin-bottom: 0; }
+
+  /* QR Card */
+  .qr-box {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  }
+  .qr-frame {
+    width: 176px; height: 176px; padding: 10px; border-radius: 14px;
+    background: #ffffff; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .qr-frame svg { width: 100%; height: 100%; }
+
+  /* Health Gauges */
+  .meter-row { margin-bottom: 11px; }
+  .meter-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .meter-track { height: 8px; background: rgba(148,163,184,0.14); border-radius: 999px; overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 999px; transition: width 0.4s; }
+  .kv-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .kv-box { background: rgba(7, 11, 20, 0.55); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+  .kv-k { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
+  .kv-v { font-size: 13px; font-weight: 700; margin-top: 2px; font-family: Consolas, monospace; word-break: break-all; }
+
+  /* Log Drawer */
+  .log-drawer { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; overflow: hidden; flex-shrink: 0; }
+  .log-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; font-size: 11px; color: var(--text-muted); cursor: pointer; user-select: none; }
+  .log-body { display: none; max-height: 95px; overflow-y: auto; border-top: 1px solid var(--border); padding: 7px 12px; font-family: Consolas, monospace; font-size: 10.8px; color: var(--text-muted); background: #050810; }
+  .log-drawer.open .log-body { display: block; }
+  .log-line.ok { color: #86efac; }
+  .log-line.err { color: #fda4af; }
+
+  /* Empty */
+  .empty { text-align: center; padding: 36px 20px; color: var(--text-muted); border: 1px dashed var(--border); border-radius: var(--radius); font-size: 13px; }
+
+  /* Modals */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(6px); display: none; place-items: center; z-index: 60; }
+  .modal-backdrop.open { display: grid; }
+  .modal { width: 420px; max-width: 92vw; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; padding: 20px 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
+  .modal h3 { margin: 0 0 6px 0; font-size: 16px; }
+  .modal p { margin: 0 0 14px 0; font-size: 12.5px; color: var(--text-muted); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .timer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .timer-opt { padding: 12px 8px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer; text-align: center; transition: all 0.15s; }
+  .timer-opt:hover { border-color: var(--amber); background: var(--amber-bg); color: #fde68a; }
+
+  /* Toasts */
+  .toast-wrap { position: fixed; bottom: 18px; right: 18px; z-index: 90; display: flex; flex-direction: column; gap: 7px; }
+  .toast { background: #1e293b; border: 1px solid var(--border-strong); color: var(--text); font-size: 12.5px; font-weight: 500; padding: 10px 14px; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.45); animation: slideIn 0.2s ease; }
+  .toast.ok { border-left: 3px solid var(--green); }
+  .toast.err { border-left: 3px solid var(--red); }
+  .toast.info { border-left: 3px solid var(--blue); }
+  .toast.warn { border-left: 3px solid var(--amber); }
+
+  @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { animation: spin 0.8s linear infinite; }
+
+  @media (max-width: 960px) {
+    .kpi-row, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .card { grid-template-columns: 40px 1fr auto; }
+    .telemetry, .traffic-col { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Control Wi-Fi <span class="ver-pill">v4.0 PRO</span></div>
+        <div class="brand-sub" id="radioPills"><span>ZTE ZXHN F670L1FXS · 192.168.1.254</span></div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="auto-wrap" title="Actualiza tráfico y dispositivos automáticamente cada 8 segundos">
+        <input type="checkbox" id="chkAuto" checked />
+        <span>En vivo (8s)</span>
+      </label>
+      <button class="btn btn-icon" id="btnPwdModal" title="Cambiar contraseña del router">🔑</button>
+      <button class="btn btn-primary" id="btnRefresh">
+        <svg id="refreshIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        <span>Actualizar</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN NAVIGATION -->
+  <nav class="nav-bar">
+    <div class="nav-tabs" id="mainNav">
+      <button class="nav-tab active" data-view="devices">📱 Dispositivos <span class="nav-badge" id="navCntDev">0</span></button>
+      <button class="nav-tab" data-view="parental">📅 Horarios y URLs <span class="nav-badge" id="navCntRules">0</span></button>
+      <button class="nav-tab" data-view="wifi">📡 Wi-Fi, Invitados y QR</button>
+      <button class="nav-tab" data-view="health">🩺 Salud Fibra y Router</button>
+    </div>
+    <div style="font-size:11.5px; color:var(--text-dim); padding-right:8px;" id="lastSyncText">Sincronizando...</div>
+  </nav>
+
+  <!-- VIEWS -->
+  <div class="view-container">
+
+    <!-- ================= VIEW 1: DEVICES & LIVE TRAFFIC ================= -->
+    <section class="view active" id="view-devices">
+      <div class="alert-banner" id="intruderBanner">
+        <div id="intruderText"><strong>⚠️ Dispositivo nuevo detectado</strong></div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-green btn-sm" id="btnTrustAll">Marcar todos como conocidos</button>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-label">Conectados</div>
+          <div class="kpi-val" id="kpiConnected">—</div>
+          <div class="kpi-sub" id="kpiBands">Leyendo router...</div>
+        </div>
+        <div class="kpi" id="kpiBlockedCard">
+          <div class="kpi-label">Bloqueados</div>
+          <div class="kpi-val" id="kpiBlocked">0</div>
+          <div class="kpi-sub">Doble capa IPv4 + IPv6</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Tráfico Wi-Fi en vivo</div>
+          <div class="kpi-val" id="kpiTraffic" style="color:var(--blue);">0 Mbps</div>
+          <div class="kpi-sub" id="kpiTopUser">Midiendo consumo...</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Acciones rápidas</div>
+          <div class="kpi-actions">
+            <button class="btn" id="btnManual">+ MAC</button>
+            <button class="btn btn-danger-ghost" id="btnUnblockAll">Desbloquear todos</button>
+          </div>
+          <div class="kpi-sub" style="margin-top:5px;">Clic en ⏱ para pausa temporal</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="tabs" id="filterTabs">
+          <button class="tab active" data-filter="all">Todos (<span id="cntAll">0</span>)</button>
+          <button class="tab" data-filter="active">Activos (<span id="cntActive">0</span>)</button>
+          <button class="tab" data-filter="blocked">Bloqueados (<span id="cntBlocked">0</span>)</button>
+          <button class="tab" data-filter="unknown">Desconocidos (<span id="cntUnknown">0</span>)</button>
+        </div>
+        <div class="toolbar-right">
+          <select class="select-dark" id="sortSelect" title="Ordenar dispositivos">
+            <option value="default">Orden: Bloqueados / Señal</option>
+            <option value="traffic">Orden: Mayor consumo ↓</option>
+            <option value="signal">Orden: Mejor señal</option>
+          </select>
+          <div class="search-box">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="searchInput" placeholder="Buscar nombre, apodo, IP, MAC..." />
+          </div>
+        </div>
+      </div>
+
+      <div class="device-list" id="deviceList">
+        <div class="empty">Conectando con tu router ZTE 192.168.1.254...</div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 2: SCHEDULES & URL BLOCKING ================= -->
+    <section class="view" id="view-parental">
+      <div class="grid-2">
+        <div class="panel">
+          <h3>➕ Crear Horario o Bloqueo de Sitios</h3>
+          <p class="sub">Se guarda directo en el router: funciona incluso con tu PC apagada.</p>
+
+          <div class="form-grid">
+            <div class="field">
+              <label>Dispositivo</label>
+              <select id="pcDevSelect"></select>
+            </div>
+            <div class="field">
+              <label>Nombre de la regla</label>
+              <input type="text" id="pcRuleName" placeholder="Ej. Sin_YouTube_Noche" />
+            </div>
+          </div>
+
+          <div class="field" id="pcManualMacWrap" style="display:none;">
+            <label>MAC manual</label>
+            <input type="text" id="pcManualMac" placeholder="AA:BB:CC:DD:EE:FF" />
+          </div>
+
+          <div class="field">
+            <label>Tipo de restricción</label>
+            <select id="pcMode">
+              <option value="BlackList">🌐 Bloquear sitios / URLs específicas (ej. YouTube, TikTok)</option>
+              <option value="NotAllowed">🚫 Cortar TODO el internet en este horario</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Días activos</label>
+            <div class="preset-chips">
+              <span class="preset-chip" data-days="127">Todos los días</span>
+              <span class="preset-chip" data-days="62">Lun – Vie</span>
+              <span class="preset-chip" data-days="65">Fin de semana</span>
+            </div>
+            <div class="day-pills" id="pcDays">
+              <span class="day-pill on" data-bit="64">Dom</span>
+              <span class="day-pill on" data-bit="32">Lun</span>
+              <span class="day-pill on" data-bit="16">Mar</span>
+              <span class="day-pill on" data-bit="8">Mié</span>
+              <span class="day-pill on" data-bit="4">Jue</span>
+              <span class="day-pill on" data-bit="2">Vie</span>
+              <span class="day-pill on" data-bit="1">Sáb</span>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label>Hora inicio</label>
+              <input type="time" id="pcStartTime" value="00:00" />
+            </div>
+            <div class="field">
+              <label>Hora fin</label>
+              <input type="time" id="pcEndTime" value="23:59" />
+            </div>
+          </div>
+          <div class="preset-chips" style="margin-top:-4px;">
+            <span class="preset-chip" data-time="00:00-23:59">Todo el día</span>
+            <span class="preset-chip" data-time="15:00-19:00">Tarde (15:00–19:00)</span>
+            <span class="preset-chip" data-time="22:00-23:59">Noche (22:00–23:59)</span>
+            <span class="preset-chip" data-time="00:00-07:00">Madrugada (00:00–07:00)</span>
+          </div>
+
+          <div class="field" id="pcUrlsWrap">
+            <label>Sitios / URLs a bloquear (una por línea o clic en presets)</label>
+            <div class="preset-chips" id="urlPresets">
+              <span class="preset-chip" data-url="youtube.com">+ YouTube</span>
+              <span class="preset-chip" data-url="tiktok.com">+ TikTok</span>
+              <span class="preset-chip" data-url="instagram.com">+ Instagram</span>
+              <span class="preset-chip" data-url="facebook.com">+ Facebook</span>
+              <span class="preset-chip" data-url="netflix.com">+ Netflix</span>
+              <span class="preset-chip" data-url="roblox.com">+ Roblox</span>
+              <span class="preset-chip" data-url="twitch.tv">+ Twitch</span>
+              <span class="preset-chip" data-url="x.com">+ X/Twitter</span>
+            </div>
+            <textarea id="pcUrls" rows="3" placeholder="youtube.com&#10;tiktok.com"></textarea>
+          </div>
+
+          <button class="btn btn-primary" id="btnSaveParental" style="width:100%;">Guardar regla en el router</button>
+        </div>
+
+        <div class="panel">
+          <h3>📋 Reglas Activas en el Router</h3>
+          <p class="sub">Horarios programados, bloqueos de URLs y cortes activos guardados en tu ZTE.</p>
+          <div id="parentalList"><div class="empty">No hay reglas configuradas.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 3: WIFI, GUEST & QR ================= -->
+    <section class="view" id="view-wifi">
+      <div class="grid-2">
+        <!-- Radio 2.4 GHz -->
+        <div class="panel">
+          <h3>📡 Radio 2.4 GHz <span class="pill pill-24g" id="rad24Badge">—</span></h3>
+          <p class="sub">Mayor alcance y penetración de muros.</p>
+          <div class="form-grid">
+            <div class="field">
+              <label>Potencia de transmisión</label>
+              <select id="r24Power">
+                <option value="Maximum">Máximo (100%)</option>
+                <option value="High">Alta</option>
+                <option value="Medium">Medio</option>
+                <option value="Low">Baja</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Canal</label>
+              <select id="r24Channel">
+                <option value="Auto">Automático</option>
+                <option value="1">Canal 1</option><option value="6">Canal 6</option><option value="11">Canal 11</option>
+                <option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
+                <option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Ancho de banda</label>
+            <select id="r24Bw">
+              <option value="20MHz">20 MHz (Recomendado para alcance)</option>
+              <option value="40MHz">40 MHz</option>
+              <option value="Auto">Auto (20/40 MHz)</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btnApply24">Aplicar 2.4 GHz</button>
+        </div>
+
+        <!-- Radio 5 GHz -->
+        <div class="panel">
+          <h3>⚡ Radio 5 GHz <span class="pill pill-5g" id="rad5Badge">—</span></h3>
+          <p class="sub">Máxima velocidad cercana. Canales 149–161 son UNII-3 sin DFS.</p>
+          <div class="form-grid">
+            <div class="field">
+              <label>Potencia de transmisión</label>
+              <select id="r5Power">
+                <option value="Maximum">Máximo (100%)</option>
+                <option value="High">Alta</option>
+                <option value="Medium">Medio</option>
+                <option value="Low">Baja</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Canal</label>
+              <select id="r5Channel">
+                <option value="Auto">Automático</option>
+                <option value="149">Canal 149 (UNII-3 ★)</option>
+                <option value="153">Canal 153 (UNII-3)</option>
+                <option value="157">Canal 157 (UNII-3)</option>
+                <option value="161">Canal 161 (UNII-3)</option>
+                <option value="52">52 (DFS)</option><option value="56">56 (DFS)</option>
+                <option value="100">100 (DFS)</option><option value="108">108 (DFS)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Ancho de banda</label>
+            <select id="r5Bw">
+              <option value="Auto">Auto (80 MHz)</option>
+              <option value="80MHz">80 MHz</option>
+              <option value="40MHz">40 MHz</option>
+              <option value="20MHz">20 MHz</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btnApply5">Aplicar 5 GHz</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Guest Wi-Fi -->
+        <div class="panel">
+          <h3>👥 Red de Invitados (SSID2) <span class="pill pill-off" id="guestBadge">Apagada</span></h3>
+          <p class="sub">Configura nombre y clave propia para visitas (se aplica en <strong>2.4 + 5 GHz</strong> y actualiza el QR).</p>
+          <div class="form-grid">
+            <div class="field">
+              <label>Nombre SSID Invitados</label>
+              <input type="text" id="guestSsidInput" value="MiRed_Invitados" maxlength="32" />
+            </div>
+            <div class="field">
+              <label>Nueva clave WPA2 (8–63 chars)</label>
+              <input type="text" id="guestPassInput" placeholder="Vacío = mantener clave actual" maxlength="63" />
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);margin-bottom:12px;cursor:pointer;">
+            <input type="checkbox" id="guestIsoChk" checked style="accent-color:var(--blue);" />
+            Aislar invitados (no pueden ver otros dispositivos de tu red local)
+          </label>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-primary" id="btnSaveGuest" style="flex:1;">Guardar y Encender Invitados</button>
+            <button class="btn btn-danger-ghost" id="btnToggleGuest">Apagar</button>
+          </div>
+        </div>
+
+        <!-- QR Code Generator -->
+        <div class="panel">
+          <h3>📷 Código QR para Compartir Wi-Fi</h3>
+          <p class="sub">Solo genera el QR escaneable (no cambia la contraseña del router).</p>
+          <div class="qr-box">
+            <div class="qr-frame" id="qrContainer"></div>
+            <div style="flex:1; min-width:190px;">
+              <div class="field">
+                <label>Red a compartir</label>
+                <select id="qrSsidSelect">
+                  <option value="MiRedWiFi">Principal (Wi-Fi)</option>
+                  <option value="MiRed_Invitados">Invitados (SSID2)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Contraseña Wi-Fi</label>
+                <input type="text" id="qrPassInput" placeholder="Escribe la clave o pulsa el botón..." />
+              </div>
+              <div style="display:flex; gap:7px; flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnFillWpa">Usar clave WPA del módem</button>
+                <button class="btn btn-primary btn-sm" id="btnDownloadQr">Descargar QR (.svg)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guest Anti-Games & Lightweight Platforms Policy -->
+      <div class="panel">
+        <h3>
+          <span>🎮 Modo Invitados: Anti-Juegos y Solo Plataformas Ligeras</span>
+          <span style="display:flex;gap:6px;align-items:center;">
+            <span class="pill pill-off" id="guestPolicyCount">0 invitados restringidos</span>
+            <span class="pill pill-me" id="guestPolicyBadge">Activo en Invitados ✓</span>
+          </span>
+        </h3>
+        <p class="sub">Se aplica <strong>solo a dispositivos conectados a la Red de Invitados (SSID2)</strong>. Tu red principal queda 100% libre y sin restricciones.</p>
+
+        <label style="display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:600;color:var(--text);margin-bottom:12px;cursor:pointer;">
+          <input type="checkbox" id="gpEnabled" checked style="accent-color:var(--violet);width:15px;height:15px;" />
+          Activar protección automática al conectarse a la Red de Invitados
+        </label>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="policy-box">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#ddd6fe;margin-bottom:6px;cursor:pointer;">
+              <input type="checkbox" id="gpBlockUdp" checked style="accent-color:var(--violet);width:15px;height:15px;" />
+              🚫 Bloquear Juegos Online (Firewall UDP 1024–65535)
+            </label>
+            <p style="margin:0;font-size:11.8px;color:var(--text-muted);line-height:1.45;">
+              Bloquea puertos altos UDP usados por juegos en línea (<strong>Free Fire, COD, Fortnite, Warzone, PUBG, Roblox, Valorant, FIFA, Clash, Minecraft</strong>).
+              <br><span style="color:#86efac;">✓ Siguen funcionando:</span> WhatsApp, navegación web, Google, Spotify y video ligero (TCP 80/443 y DNS 53 intactos).
+            </p>
+          </div>
+
+          <div class="policy-box">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#ddd6fe;margin-bottom:6px;cursor:pointer;">
+              <input type="checkbox" id="gpBlockUrls" checked style="accent-color:var(--violet);width:15px;height:15px;" />
+              📉 Bloquear Plataformas Pesadas / Juegos (URLs)
+            </label>
+            <div class="preset-chips" id="gpUrlPresets" style="margin-bottom:6px;">
+              <span class="preset-chip" data-gp-url="roblox.com">Roblox</span>
+              <span class="preset-chip" data-gp-url="epicgames.com">Epic Games</span>
+              <span class="preset-chip" data-gp-url="steampowered.com">Steam</span>
+              <span class="preset-chip" data-gp-url="riotgames.com">Riot</span>
+              <span class="preset-chip" data-gp-url="garena.com">Garena</span>
+              <span class="preset-chip" data-gp-url="activision.com">Activision</span>
+              <span class="preset-chip" data-gp-url="twitch.tv">Twitch</span>
+              <span class="preset-chip" data-gp-url="netflix.com">Netflix</span>
+              <span class="preset-chip" data-gp-url="tiktok.com">TikTok</span>
+              <span class="preset-chip" data-gp-url="disneyplus.com">Disney+</span>
+              <span class="preset-chip" data-gp-url="primevideo.com">Prime Video</span>
+              <span class="preset-chip" data-gp-url="hbomax.com">Max</span>
+              <span class="preset-chip" data-gp-url="youtube.com">YouTube</span>
+              <span class="preset-chip" data-gp-url="instagram.com">Instagram</span>
+              <span class="preset-chip" data-gp-url="facebook.com">Facebook</span>
+            </div>
+            <textarea id="gpUrls" rows="2" placeholder="roblox.com, netflix.com, tiktok.com..." style="width:100%;background:var(--bg);border:1px solid var(--border-strong);color:var(--text);font-family:inherit;font-size:11.5px;padding:7px 9px;border-radius:8px;outline:none;"></textarea>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnSaveGuestPolicy">Guardar y Aplicar Reglas de Invitados</button>
+          <span style="font-size:11.5px;color:var(--text-muted);" id="gpSyncInfo">Máx. 20 sitios por invitado · WhatsApp y web siempre permitidos.</span>
+        </div>
+
+        <div class="policy-note">
+          💡 <strong>¿Cómo funciona?</strong> Como el firmware de Telmex no permite crear rangos DHCP separados por Wi-Fi, esta app detecta en automático a cualquier equipo que entre a <strong>Invitados (SSID2)</strong> y le graba al instante las reglas en tu módem ZTE (las reglas siguen activas aunque después cierres la app). Si ese equipo regresa a tu red principal o apagas la red de invitados, las reglas se borran solas.
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 4: FIBER, WAN, SYSTEM HEALTH & REBOOT ================= -->
+    <section class="view" id="view-health">
+      <div class="grid-3">
+        <!-- GPON Fiber -->
+        <div class="panel">
+          <h3>🌐 Fibra Óptica (GPON) <span class="pill pill-me" id="ponStatusBadge">—</span></h3>
+          <p class="sub">Rango óptimo de recepción óptica: -8 a -25 dBm.</p>
+          <div class="meter-row">
+            <div class="meter-head"><span>Potencia RX (Recepción)</span><strong id="ponRxVal">— dBm</strong></div>
+            <div class="meter-track"><div class="meter-fill" id="ponRxBar" style="width:0%; background:var(--green);"></div></div>
+          </div>
+          <div class="kv-list">
+            <div class="kv-box"><div class="kv-k">Potencia TX</div><div class="kv-v" id="ponTxVal">—</div></div>
+            <div class="kv-box"><div class="kv-k">Temperatura</div><div class="kv-v" id="ponTempVal">—</div></div>
+            <div class="kv-box"><div class="kv-k">Voltaje</div><div class="kv-v" id="ponVoltVal">—</div></div>
+            <div class="kv-box"><div class="kv-k">Corriente Láser</div><div class="kv-v" id="ponCurVal">—</div></div>
+          </div>
+        </div>
+
+        <!-- CPU / RAM / System -->
+        <div class="panel">
+          <h3>⚙️ Rendimiento del Módem</h3>
+          <p class="sub" id="sysModelSub">ZTE ZXHN F670L1FXS</p>
+          <div class="meter-row">
+            <div class="meter-head"><span>Uso de CPU</span><strong id="sysCpuVal">—%</strong></div>
+            <div class="meter-track"><div class="meter-fill" id="sysCpuBar" style="width:0%; background:var(--blue);"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-head"><span>Uso de Memoria RAM</span><strong id="sysMemVal">—%</strong></div>
+            <div class="meter-track"><div class="meter-fill" id="sysMemBar" style="width:0%; background:var(--violet);"></div></div>
+          </div>
+          <div class="kv-list">
+            <div class="kv-box"><div class="kv-k">Tiempo encendido</div><div class="kv-v" id="sysUptimeVal">—</div></div>
+            <div class="kv-box"><div class="kv-k">Firmware</div><div class="kv-v" id="sysFwVal">—</div></div>
+          </div>
+        </div>
+
+        <!-- Maintenance / Reboot -->
+        <div class="panel" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <h3>🛠️ Mantenimiento del Router</h3>
+            <p class="sub">Reinicia el módem a distancia si sientes lentitud o cambios de IP.</p>
+            <div class="kv-list" style="margin-bottom:12px;">
+              <div class="kv-box"><div class="kv-k">No. Serie</div><div class="kv-v" id="sysSerialVal">—</div></div>
+              <div class="kv-box"><div class="kv-k">Hardware</div><div class="kv-v" id="sysHwVal">—</div></div>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button class="btn" id="btnRefreshHealth">🔄 Actualizar telemetría</button>
+            <button class="btn btn-danger-ghost" id="btnRebootModal">⚡ Reiniciar Módem ZTE</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WAN Details -->
+      <div class="panel">
+        <h3>🌍 Conexión a Internet (WAN Telmex Fibra)</h3>
+        <p class="sub">Estado de enlace PPPoE dual-stack IPv4 + IPv6.</p>
+        <div class="kv-list" style="grid-template-columns: repeat(4, 1fr);">
+          <div class="kv-box"><div class="kv-k">Estado IPv4 / IPv6</div><div class="kv-v" id="wanStatusVal">—</div></div>
+          <div class="kv-box"><div class="kv-k">IP WAN IPv4</div><div class="kv-v" id="wanIp4Val">—</div></div>
+          <div class="kv-box"><div class="kv-k">Gateway IPv4</div><div class="kv-v" id="wanGw4Val">—</div></div>
+          <div class="kv-box"><div class="kv-k">Tráfico WAN Total</div><div class="kv-v" id="wanTrafficVal">—</div></div>
+          <div class="kv-box" style="grid-column: span 2;"><div class="kv-k">Prefijo IPv6 Delegado</div><div class="kv-v" id="wanIp6Val">—</div></div>
+          <div class="kv-box" style="grid-column: span 2;"><div class="kv-k">Servidores DNS</div><div class="kv-v" id="wanDnsVal">—</div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- LOG DRAWER -->
+  <footer class="log-drawer" id="logDrawer">
+    <div class="log-head" id="logToggle">
+      <span id="logLatest">Control Wi-Fi v4.0 PRO listo.</span>
+      <span>Registro ▲</span>
+    </div>
+    <div class="log-body" id="logBody"></div>
+  </footer>
+</div>
+
+<!-- MODAL: PASSWORD -->
+<div class="modal-backdrop" id="pwdModal">
+  <div class="modal">
+    <h3>Acceso al router ZTE</h3>
+    <p>Ingresa la contraseña de administrador (usuario <strong>TELMEX</strong>). Se guarda cifrada con Windows DPAPI.</p>
+    <div class="field"><label>Contraseña</label><input type="password" id="inpPwd" placeholder="Clave WPA de la etiqueta del módem" /></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);cursor:pointer;">
+      <input type="checkbox" id="inpRemember" checked style="accent-color:var(--blue);" /> Recordar clave cifrada
+    </label>
+    <div class="modal-actions">
+      <button class="btn" data-close="pwdModal">Cancelar</button>
+      <button class="btn btn-primary" id="btnPwdSave">Conectar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ALIAS -->
+<div class="modal-backdrop" id="aliasModal">
+  <div class="modal">
+    <h3>Poner apodo al dispositivo</h3>
+    <p id="aliasModalSub">MAC:</p>
+    <div class="field"><label>Apodo (vacío para quitar)</label><input type="text" id="inpAlias" placeholder="Ej. Tele sala, Cel hermano..." /></div>
+    <div class="modal-actions">
+      <button class="btn" data-close="aliasModal">Cancelar</button>
+      <button class="btn btn-primary" id="btnAliasSave">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: MANUAL MAC -->
+<div class="modal-backdrop" id="manualModal">
+  <div class="modal">
+    <h3>Bloquear MAC manualmente</h3>
+    <p>Bloquea un equipo aunque esté desconectado ahora mismo.</p>
+    <div class="field"><label>Dirección MAC</label><input type="text" id="inpManualMac" placeholder="AA:BB:CC:DD:EE:FF" /></div>
+    <div class="field"><label>Apodo (opcional)</label><input type="text" id="inpManualAlias" placeholder="Ej. Consola, Tablet..." /></div>
+    <div class="modal-actions">
+      <button class="btn" data-close="manualModal">Cancelar</button>
+      <button class="btn btn-danger-ghost" id="btnManualConfirm">Bloquear ahora</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: TIMER BLOCK -->
+<div class="modal-backdrop" id="timerModal">
+  <div class="modal">
+    <h3>⏱ Pausar internet con temporizador</h3>
+    <p id="timerModalSub">El dispositivo se desbloqueará automáticamente al terminar el tiempo.</p>
+    <div class="timer-grid">
+      <div class="timer-opt" data-mins="5">5 min</div>
+      <div class="timer-opt" data-mins="15">15 min</div>
+      <div class="timer-opt" data-mins="30">30 min</div>
+      <div class="timer-opt" data-mins="60">1 hora</div>
+      <div class="timer-opt" data-mins="120">2 horas</div>
+      <div class="timer-opt" data-mins="0" style="border-color:rgba(244,63,94,0.4);color:#fda4af;">Sin límite</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" data-close="timerModal">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: REBOOT CONFIRM -->
+<div class="modal-backdrop" id="rebootModal">
+  <div class="modal">
+    <h3>⚡ ¿Reiniciar tu módem ZTE?</h3>
+    <p>Todos los dispositivos perderán internet por unos <strong>2 a 4 minutos</strong> mientras el módem vuelve a levantar la fibra óptica.</p>
+    <div class="modal-actions">
+      <button class="btn" data-close="rebootModal">Cancelar</button>
+      <button class="btn btn-danger-ghost" id="btnConfirmReboot">Sí, reiniciar ahora</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const APP_TOKEN = '__APP_TOKEN__';
+const state = {
+  view: 'devices',
+  snap: null,
+  health: null,
+  filter: 'all',
+  sort: 'default',
+  search: '',
+  busyMacs: new Set(),
+  loading: false,
+  autoTimer: null,
+  editingMac: null,
+  timerTarget: null,
+  notifiedUnknowns: new Set(),
+  gpLoaded: false,
+  gpDirty: false,
+};
+
+// ---- Pure ISO/IEC 18004 QR Code Generator (Byte mode, ECC-M, V1..6) ----
+function makeQrSvg(text) {
+  const bytes = Array.from(new TextEncoder().encode(text));
+  const SPECS = [
+    [1, 21, 16, 10, 1, []],
+    [2, 25, 28, 16, 1, [6, 18]],
+    [3, 29, 44, 26, 1, [6, 22]],
+    [4, 33, 64, 18, 2, [6, 26]],
+    [5, 37, 86, 24, 2, [6, 30]],
+    [6, 41, 108, 16, 4, [6, 34]],
+  ];
+  const spec = SPECS.find((s) => bytes.length + 2 <= s[2]);
+  if (!spec) return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="10" y="55" font-size="10">Texto muy largo</text></svg>';
+  const [ver, N, dataCap, ecLen, numBlocks, alignPos] = spec;
+
+  const bits = [];
+  const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+  pushBits(0b0100, 4); pushBits(bytes.length, 8);
+  for (const b of bytes) pushBits(b, 8);
+  for (let i = 0; i < 4 && bits.length < dataCap * 8; i++) bits.push(0);
+  while (bits.length % 8 !== 0) bits.push(0);
+  const codewords = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+    codewords.push(v);
+  }
+  const pads = [0xec, 0x11];
+  for (let p = 0; codewords.length < dataCap; p++) codewords.push(pads[p & 1]);
+
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]]);
+  let gen = [1];
+  for (let i = 0; i < ecLen; i++) {
+    const next = new Array(gen.length + 1).fill(0);
+    for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= gfMul(gen[j], EXP[i]); }
+    gen = next;
+  }
+  const rsEncode = (data) => {
+    const rem = new Array(ecLen).fill(0);
+    for (const b of data) {
+      const f = b ^ rem.shift(); rem.push(0);
+      if (f !== 0) for (let i = 0; i < ecLen; i++) rem[i] ^= gfMul(gen[i + 1], f);
+    }
+    return rem;
+  };
+  const blockLen = Math.floor(dataCap / numBlocks);
+  const dBlocks = [], eBlocks = [];
+  for (let b = 0; b < numBlocks; b++) {
+    const sl = codewords.slice(b * blockLen, (b + 1) * blockLen);
+    dBlocks.push(sl); eBlocks.push(rsEncode(sl));
+  }
+  const finalBits = [];
+  for (let i = 0; i < blockLen; i++) for (let b = 0; b < numBlocks; b++) for (let k = 7; k >= 0; k--) finalBits.push((dBlocks[b][i] >> k) & 1);
+  for (let i = 0; i < ecLen; i++) for (let b = 0; b < numBlocks; b++) for (let k = 7; k >= 0; k--) finalBits.push((eBlocks[b][i] >> k) & 1);
+
+  const mat = Array.from({ length: N }, () => new Int8Array(N));
+  const isFunc = Array.from({ length: N }, () => new Uint8Array(N));
+  const setFunc = (r, c, dark) => { if (r >= 0 && r < N && c >= 0 && c < N) { mat[r][c] = dark ? 2 : 1; isFunc[r][c] = 1; } };
+  for (const [fr, fc] of [[0, 0], [0, N - 7], [N - 7, 0]]) {
+    for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+      const inf = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+      setFunc(fr + r, fc + c, inf && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4)));
+    }
+  }
+  for (let i = 8; i < N - 8; i++) { setFunc(6, i, i % 2 === 0); setFunc(i, 6, i % 2 === 0); }
+  for (const ar of alignPos) for (const ac of alignPos) {
+    if (isFunc[ar][ac]) continue;
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setFunc(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+  }
+  setFunc(4 * ver + 9, 8, true);
+  for (let i = 0; i <= 8; i++) { if (!isFunc[8][i]) setFunc(8, i, false); if (!isFunc[i][8]) setFunc(i, 8, false); }
+  for (let i = N - 8; i < N; i++) { if (!isFunc[8][i]) setFunc(8, i, false); if (!isFunc[i][8]) setFunc(i, 8, false); }
+
+  let bi = 0, up = true;
+  for (let c = N - 1; c > 0; c -= 2) {
+    if (c === 6) c--;
+    for (let i = 0; i < N; i++) {
+      const r = up ? N - 1 - i : i;
+      for (const dc of [0, -1]) if (!isFunc[r][c + dc]) mat[r][c + dc] = (bi < finalBits.length ? finalBits[bi++] : 0) ? 2 : 1;
+    }
+    up = !up;
+  }
+
+  const maskFns = [
+    (r, c) => (r + c) % 2 === 0, (r, c) => r % 2 === 0, (r, c) => c % 3 === 0, (r, c) => (r + c) % 3 === 0,
+    (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0, (r, c) => ((r * c) % 2 + (r * c) % 3) === 0,
+    (r, c) => (((r * c) % 2 + (r * c) % 3) % 2) === 0, (r, c) => (((r + c) % 2 + (r * c) % 3) % 2) === 0,
+  ];
+  const writeFormat = (grid, maskIdx) => {
+    const d = (0b00 << 3) | maskIdx;
+    let rem = d << 10;
+    for (let i = 14; i >= 10; i--) if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
+    const fmt = ((d << 10) | rem) ^ 0x5412;
+    const fb = (i) => ((fmt >> i) & 1) === 1;
+    for (let i = 0; i <= 5; i++) grid[8][i] = fb(14 - i) ? 2 : 1;
+    grid[8][7] = fb(8) ? 2 : 1; grid[8][8] = fb(7) ? 2 : 1; grid[7][8] = fb(6) ? 2 : 1;
+    for (let i = 0; i <= 5; i++) grid[5 - i][8] = fb(5 - i) ? 2 : 1;
+    for (let i = 0; i <= 6; i++) grid[N - 1 - i][8] = fb(i) ? 2 : 1;
+    for (let i = 0; i <= 7; i++) grid[8][N - 8 + i] = fb(7 + i) ? 2 : 1;
+  };
+  let bestGrid = null, bestScore = Infinity;
+  for (let m = 0; m < 8; m++) {
+    const g = mat.map((row) => Int8Array.from(row));
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!isFunc[r][c] && maskFns[m](r, c)) g[r][c] = g[r][c] === 2 ? 1 : 2;
+    writeFormat(g, m);
+    let pen = 0, darks = 0;
+    for (let r = 0; r < N; r++) {
+      let run = 1;
+      for (let c = 0; c < N; c++) {
+        if (g[r][c] === 2) darks++;
+        if (c > 0) { if (g[r][c] === g[r][c - 1]) { run++; if (run === 5) pen += 3; else if (run > 5) pen++; } else run = 1; }
+      }
+    }
+    pen += Math.abs(Math.round((darks * 100) / (N * N)) - 50) * 2;
+    if (pen < bestScore) { bestScore = pen; bestGrid = g; }
+  }
+  const q = 4, tot = N + q * 2;
+  let d = '';
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (bestGrid[r][c] === 2) d += `M${c + q},${r + q}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${tot} ${tot}" shape-rendering="crispEdges"><rect width="${tot}" height="${tot}" fill="#ffffff"/><path d="${d}" fill="#0f172a"/></svg>`;
+}
+
+// ---- Helpers ----
+async function api(method, path, body) {
+  const opts = { method, headers: { 'X-App-Token': APP_TOKEN, 'Content-Type': 'application/json' } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+function esc(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function fmtSpeed(bps) {
+  if (!bps || bps < 1000) return '0 Kbps';
+  if (bps < 1e6) return `${Math.round(bps / 1000)} Kbps`;
+  return `${(bps / 1e6).toFixed(1)} Mbps`;
+}
+function fmtBytes(b) {
+  if (!b) return '0 MB';
+  if (b < 1e9) return `${(b / 1e6).toFixed(0)} MB`;
+  return `${(b / 1e9).toFixed(2)} GB`;
+}
+function fmtUptime(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  return d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m`;
+}
+function fmtDays(mask) {
+  if (mask === 127) return 'Todos los días';
+  if (mask === 62) return 'Lun – Vie';
+  if (mask === 65) return 'Fin de semana';
+  const lbls = [[64,'Dom'],[32,'Lun'],[16,'Mar'],[8,'Mié'],[4,'Jue'],[2,'Vie'],[1,'Sáb']];
+  return lbls.filter(([b]) => (mask & b) !== 0).map(([,l]) => l).join(', ');
+}
+function fmtPad(n) { return String(n).padStart(2, '0'); }
+function logLine(text, kind = '') {
+  const ts = new Date().toLocaleTimeString('es-MX', { hour12: false });
+  const body = document.getElementById('logBody');
+  const div = document.createElement('div');
+  div.className = `log-line ${kind}`;
+  div.textContent = `[${ts}] ${text}`;
+  body.appendChild(div);
+  body.scrollTop = body.scrollHeight;
+  document.getElementById('logLatest').textContent = `[${ts}] ${text}`;
+}
+function toast(msg, kind = 'info') {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 3600);
+}
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function getDeviceIcon(name, isMe) {
+  const n = (name || '').toLowerCase();
+  if (isMe || /pc|laptop|desktop|windows|macbook|imac|thinkpad|ideapad|pavilion/.test(n)) {
+    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
+  }
+  if (/tv|tele|roku|fire|chromecast|samsung|lg|bravia|hisense/.test(n)) {
+    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>`;
+  }
+  if (/pixel|redmi|oppo|iphone|galaxy|xiaomi|moto|huawei|android|cel|phone/.test(n)) {
+    return `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`;
+  }
+  return `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`;
+}
+function renderSignalBars(rssi) {
+  let bars = 1, cls = 'sig-low';
+  if (rssi >= -58) { bars = 4; cls = 'sig-good'; }
+  else if (rssi >= -68) { bars = 3; cls = 'sig-good'; }
+  else if (rssi >= -77) { bars = 2; cls = 'sig-med'; }
+  return `<div class="sig-bars ${cls}">${[1,2,3,4].map(i => `<span class="${i<=bars?'on':''}"></span>`).join('')}</div>`;
+}
+
+// ---- Build unified devices ----
+function buildDevices() {
+  if (!state.snap) return [];
+  const { clients, fwEnabled, fwTarget, fwRules, ipfRules, pcRules, aliases, trusted, timers } = state.snap;
+  const fwSet = new Set(fwEnabled && fwTarget === 'Discard' ? fwRules.map(r => r.mac) : []);
+  const pcSet = new Set(pcRules.map(r => r.mac));
+  const trustSet = new Set(trusted || []);
+  const activeIpf = (ipfRules || []).filter(r => r.enable && r.filterTarget === '0' && r.protocol === '17');
+
+  const list = [];
+  const seen = new Set();
+  for (const c of clients) {
+    seen.add(c.mac);
+    const hasFw = fwSet.has(c.mac), hasPc = pcSet.has(c.mac);
+    const layers = []; if (hasPc) layers.push('PC'); if (hasFw) layers.push('FW');
+    const sfx = c.mac.replace(/[^0-9A-F]/gi, '').slice(-4).toUpperCase();
+    const agRule = activeIpf.find(r => (c.ip && r.sourceIp === c.ip) || (sfx && (r.name === `GstAG_${sfx}` || r.name.endsWith(`_${sfx}`))));
+    list.push({
+      ...c,
+      alias: aliases[c.mac] || '',
+      online: true,
+      blocked: hasFw || hasPc,
+      layers,
+      antiGame: Boolean(agRule),
+      antiGameAuto: Boolean(agRule && agRule.name.startsWith('GstAG_')),
+      trusted: c.isThisPc || trustSet.has(c.mac),
+      timerExpiresAt: timers?.[c.mac] || 0,
+    });
+  }
+  const ruleMacs = new Set([...fwRules.map(r => r.mac), ...pcRules.map(r => r.mac)]);
+  for (const mac of ruleMacs) {
+    if (seen.has(mac)) continue;
+    const hasFw = fwSet.has(mac), hasPc = pcSet.has(mac);
+    if (!hasFw && !hasPc) continue;
+    const layers = []; if (hasPc) layers.push('PC'); if (hasFw) layers.push('FW');
+    list.push({
+      host: '', ip: '—', mac, band: 'Offline', rssi: -99, snr: 0, txMbps: 0, rxMbps: 0,
+      downBytes: 0, upBytes: 0, downBps: 0, upBps: 0, since: '', isThisPc: false,
+      alias: aliases[mac] || '', online: false, blocked: true, layers,
+      trusted: trustSet.has(mac), timerExpiresAt: timers?.[mac] || 0,
+    });
+  }
+  return list;
+}
+
+// ---- Render All Views ----
+function renderDevices() {
+  const devices = buildDevices();
+  const online = devices.filter(d => d.online);
+  const blocked = devices.filter(d => d.blocked);
+  const unknowns = online.filter(d => !d.trusted);
+
+  document.getElementById('navCntDev').textContent = online.length;
+  document.getElementById('navCntRules').textContent = (state.snap?.parentalRules?.length || 0) + (state.snap?.ipfRules?.length || 0);
+  document.getElementById('kpiConnected').textContent = online.length;
+  const c5 = online.filter(d => d.band.startsWith('5 GHz')).length;
+  const c24 = online.filter(d => d.band.startsWith('2.4 GHz')).length;
+  document.getElementById('kpiBands').textContent = `${c5} en 5 GHz · ${c24} en 2.4 GHz`;
+  document.getElementById('kpiBlocked').textContent = blocked.length;
+  document.getElementById('kpiBlockedCard').classList.toggle('has-blocked', blocked.length > 0);
+  document.getElementById('cntAll').textContent = devices.length;
+  document.getElementById('cntActive').textContent = devices.filter(d => !d.blocked).length;
+  document.getElementById('cntBlocked').textContent = blocked.length;
+  document.getElementById('cntUnknown').textContent = unknowns.length;
+
+  // Live traffic KPI
+  const totDown = online.reduce((s, d) => s + (d.downBps || 0), 0);
+  const totUp = online.reduce((s, d) => s + (d.upBps || 0), 0);
+  const maxBps = Math.max(100000, ...online.map(d => (d.downBps || 0) + (d.upBps || 0)));
+  document.getElementById('kpiTraffic').textContent = `↓ ${fmtSpeed(totDown)}`;
+  const topDev = [...online].sort((a, b) => (b.downBps + b.upBps) - (a.downBps + a.upBps))[0];
+  document.getElementById('kpiTopUser').textContent = topDev && (topDev.downBps + topDev.upBps) > 5000
+    ? `Mayor uso: ${topDev.alias || topDev.host || topDev.ip} (↑ ${fmtSpeed(totUp)})`
+    : `Subida total: ↑ ${fmtSpeed(totUp)}`;
+
+  // Intruder banner + toast
+  const banner = document.getElementById('intruderBanner');
+  if (unknowns.length > 0) {
+    const names = unknowns.map(u => `${u.alias || u.host || u.ip} (${u.mac})`).join(', ');
+    document.getElementById('intruderText').innerHTML = `<strong>⚠️ ${unknowns.length} dispositivo(s) no reconocido(s):</strong> ${esc(names)}`;
+    banner.classList.add('show');
+    for (const u of unknowns) {
+      if (!state.notifiedUnknowns.has(u.mac)) {
+        state.notifiedUnknowns.add(u.mac);
+        toast(`Nuevo dispositivo desconocido: ${u.host || u.ip}`, 'warn');
+        logLine(`ALERTA: Dispositivo desconocido conectado → ${u.host || u.ip} (${u.mac})`, 'err');
+      }
+    }
+  } else {
+    banner.classList.remove('show');
+  }
+
+  // Header radio pills
+  if (state.snap) {
+    document.getElementById('lastSyncText').textContent = `Actualizado ${state.snap.timestamp}`;
+    const pills = ['<span>ZTE ZXHN F670L1FXS · 192.168.1.254</span>'];
+    for (const r of state.snap.radios || []) {
+      const ch = r.channelInUsed || r.channel;
+      const pwr = r.txPower === 'Maximum' ? 'MAX' : r.txPower;
+      pills.push(`<span class="radio-pill"><span class="dot"></span>${esc(r.band)} · ${esc(pwr)} · Ch ${esc(ch)}</span>`);
+    }
+    document.getElementById('radioPills').innerHTML = pills.join('');
+  }
+
+  // Filter & Sort
+  const q = state.search.trim().toLowerCase();
+  let filtered = devices.filter((d) => {
+    if (state.filter === 'active' && d.blocked) return false;
+    if (state.filter === 'blocked' && !d.blocked) return false;
+    if (state.filter === 'unknown' && d.trusted) return false;
+    if (q && !`${d.alias} ${d.host} ${d.ip} ${d.mac} ${d.band}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (state.sort === 'traffic') return (b.downBps + b.upBps) - (a.downBps + a.upBps);
+    if (state.sort === 'signal') return b.rssi - a.rssi;
+    if (a.blocked !== b.blocked) return a.blocked ? -1 : 1;
+    if (!a.trusted !== !b.trusted) return !a.trusted ? -1 : 1;
+    if (a.isThisPc !== b.isThisPc) return a.isThisPc ? -1 : 1;
+    return b.rssi - a.rssi;
+  });
+
+  const container = document.getElementById('deviceList');
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty">No hay dispositivos en esta vista.</div>`;
+    return;
+  }
+
+  const now = Date.now();
+  container.innerHTML = filtered.map((d) => {
+    const displayName = d.alias || d.host || 'Dispositivo sin nombre';
+    const subHost = d.alias && d.host ? `<span class="dev-host-sub">(${esc(d.host)})</span>` : '';
+    const mePill = d.isThisPc ? `<span class="pill pill-me">Esta PC</span>` : '';
+    const guestPill = d.isGuest ? `<span class="pill pill-guest">👥 Invitados</span>` : '';
+    const unkPill = !d.trusted ? `<span class="pill pill-warn">⚠️ Nuevo</span>` : '';
+    const bandPill = d.online
+      ? `<span class="pill ${d.band.startsWith('5 GHz') ? 'pill-5g' : 'pill-24g'}">${esc(d.band)}</span>`
+      : `<span class="pill pill-off">Offline</span>`;
+    const layerPill = d.blocked && d.layers.length ? `<span class="pill pill-layer">${esc(d.layers.join('+'))}</span>` : '';
+    const gamePill = d.antiGame ? `<span class="pill pill-game" title="${d.antiGameAuto ? 'Regla automática de Red de Invitados' : 'Bloqueo UDP 1024-65535 activo'}">🎮 Sin Juegos</span>` : '';
+    let timerPill = '';
+    if (d.blocked && d.timerExpiresAt > now) {
+      const rem = Math.max(0, Math.floor((d.timerExpiresAt - now) / 1000));
+      timerPill = `<span class="pill pill-timer" data-timer-exp="${d.timerExpiresAt}">⏱ ${fmtPad(Math.floor(rem / 60))}:${fmtPad(rem % 60)}</span>`;
+    }
+    const busy = state.busyMacs.has(d.mac);
+    const pct = Math.min(100, Math.round(((d.downBps + d.upBps) / maxBps) * 100));
+
+    let actionHtml = '';
+    if (d.isThisPc) {
+      actionHtml = `<button class="toggle-btn protected" disabled>🛡 Protegida</button>`;
+    } else if (busy) {
+      actionHtml = `<button class="toggle-btn ${d.blocked ? 'blocked' : 'online'}" disabled><span>Aplicando...</span><svg class="spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></button>`;
+    } else {
+      const agBtn = d.online && d.ip && d.ip !== '—'
+        ? `<button class="btn btn-sm btn-icon ${d.antiGame ? 'game-on' : ''}" data-antigame-mac="${esc(d.mac)}" data-ip="${esc(d.ip)}" data-name="${esc(displayName)}" data-ag-on="${d.antiGame ? '1' : '0'}" title="${d.antiGame ? 'Quitar bloqueo Anti-Juegos (UDP)' : 'Activar Anti-Juegos (bloquear UDP 1024-65535)'}">🎮</button>`
+        : '';
+      const quickBtns = `
+        ${agBtn}
+        <button class="btn btn-sm btn-icon" data-open-timer="${esc(d.mac)}" data-name="${esc(displayName)}" title="Bloquear con temporizador (5m, 15m, 1h...)">⏱</button>
+        <button class="btn btn-sm btn-icon" data-open-sched="${esc(d.mac)}" data-name="${esc(displayName)}" title="Crear horario o bloquear sitios/URLs">📅</button>
+      `;
+      if (d.blocked) {
+        actionHtml = `${quickBtns}<button class="toggle-btn blocked" data-action="unblock" data-mac="${esc(d.mac)}" data-name="${esc(displayName)}"><span>BLOQUEADO</span><span class="switch-track"><span class="switch-knob"></span></span></button>`;
+      } else {
+        actionHtml = `${quickBtns}<button class="toggle-btn online" data-action="block" data-mac="${esc(d.mac)}" data-name="${esc(displayName)}"><span>Internet ON</span><span class="switch-track"><span class="switch-knob"></span></span></button>`;
+      }
+    }
+
+    return `
+      <div class="card ${d.blocked ? 'is-blocked' : ''} ${d.isThisPc ? 'is-me' : ''} ${!d.trusted && !d.blocked ? 'is-unknown' : ''}">
+        <div class="dev-avatar">${getDeviceIcon(displayName + ' ' + d.host, d.isThisPc)}</div>
+        <div>
+          <div class="dev-name-row">
+            <span class="dev-name">${esc(displayName)}</span>
+            ${subHost} ${mePill} ${guestPill} ${unkPill}
+            <button class="mini-icon-btn" data-edit-mac="${esc(d.mac)}" data-cur-alias="${esc(d.alias)}" title="Poner apodo">✏️</button>
+            ${!d.isThisPc ? `<button class="mini-icon-btn ${d.trusted ? 'trusted' : ''}" data-trust-mac="${esc(d.mac)}" data-trusted="${d.trusted ? '1' : '0'}" title="${d.trusted ? 'Dispositivo conocido (clic para quitar)' : 'Marcar como dispositivo conocido'}">${d.trusted ? '★' : '☆'}</button>` : ''}
+          </div>
+          <div class="dev-meta">
+            <span class="chip" data-copy="${esc(d.ip)}">${esc(d.ip)}</span>
+            <span class="chip" data-copy="${esc(d.mac)}">${esc(d.mac)}</span>
+            ${d.since ? `<span>desde ${esc(d.since)}</span>` : ''}
+          </div>
+        </div>
+        ${d.online ? `
+          <div class="telemetry">
+            ${renderSignalBars(d.rssi)}
+            <div class="sig-text">
+              <strong>${d.rssi} dBm</strong> ${bandPill}
+              <div>SNR ${d.snr} dB · ${d.txMbps}/${d.rxMbps} Mbps</div>
+            </div>
+          </div>
+          <div class="traffic-col">
+            <div class="traffic-speeds"><span class="traffic-down">↓ ${fmtSpeed(d.downBps)}</span><span class="traffic-up">↑ ${fmtSpeed(d.upBps)}</span></div>
+            <div class="traffic-bar-track"><div class="traffic-bar-fill" style="width:${pct}%;"></div></div>
+            <div class="traffic-total">Sesión: ↓ ${fmtBytes(d.downBytes)} · ↑ ${fmtBytes(d.upBytes)}</div>
+          </div>` : `<div class="telemetry">${bandPill}</div><div class="traffic-col"></div>`}
+        <div class="card-action">${timerPill} ${gamePill} ${layerPill} ${actionHtml}</div>
+      </div>`;
+  }).join('');
+}
+
+function renderParental() {
+  if (!state.snap) return;
+  // Populate device selector
+  const sel = document.getElementById('pcDevSelect');
+  const prevVal = sel.value;
+  const devs = buildDevices().filter(d => !d.isThisPc);
+  sel.innerHTML = devs.map(d => `<option value="${esc(d.mac)}">${esc(d.alias || d.host || d.ip)} (${esc(d.mac)})</option>`).join('') +
+    `<option value="__MANUAL__">+ Escribir MAC manualmente...</option>`;
+  if (prevVal && [...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+  document.getElementById('pcManualMacWrap').style.display = sel.value === '__MANUAL__' ? 'block' : 'none';
+
+  // Render rules (Parental + Firewall IP Anti-Games)
+  const listEl = document.getElementById('parentalList');
+  const rules = state.snap.parentalRules || [];
+  const ipfRules = state.snap.ipfRules || [];
+  if (rules.length === 0 && ipfRules.length === 0) {
+    listEl.innerHTML = `<div class="empty">No hay horarios, filtros de sitios ni reglas Anti-Juegos configuradas en el router.</div>`;
+    return;
+  }
+  const aliases = state.snap.aliases || {};
+  const pcHtml = rules.map((r) => {
+    const devLabel = aliases[r.mac] ? `${aliases[r.mac]} (${r.mac})` : r.mac;
+    const isUrl = r.filterMode === 'BlackList';
+    const isGuestAuto = r.name.startsWith('GstURL_');
+    const badge = isGuestAuto
+      ? `<span class="pill pill-guest">👥 Invitados URLs (${r.urls.length})</span>`
+      : isUrl ? `<span class="pill pill-5g">🌐 URLs (${r.urls.length})</span>` : `<span class="pill pill-layer">🚫 Corte Total</span>`;
+    const timeStr = `${fmtPad(r.startHour)}:${fmtPad(r.startMin)} – ${fmtPad(r.endHour)}:${fmtPad(r.endMin)}`;
+    const urlsHtml = isUrl && r.urls.length ? `<div style="margin-top:4px;font-size:11px;color:#cbd5e1;">${r.urls.map(u => `<span class="chip" style="margin-right:4px;">${esc(u)}</span>`).join('')}</div>` : '';
+    return `
+      <div class="rule-item">
+        <div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+            <strong>${esc(r.name)}</strong> ${badge}
+            <span class="pill ${r.enable ? 'pill-me' : 'pill-off'}">${r.enable ? 'Activa' : 'Pausada'}</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">
+            ${esc(devLabel)} · ${esc(fmtDays(r.week))} · <strong>${timeStr}</strong>
+          </div>
+          ${urlsHtml}
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="btn btn-sm" data-pc-toggle="${esc(r.id)}" data-pc-en="${r.enable ? '0' : '1'}">${r.enable ? 'Pausar' : 'Activar'}</button>
+          <button class="btn btn-danger-ghost btn-sm" data-pc-del="${esc(r.id)}">Eliminar</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  const ipfHtml = ipfRules.map((r) => {
+    const isGuestAuto = r.name.startsWith('GstAG_');
+    const proto = r.protocol === '17' ? 'UDP' : r.protocol === '6' ? 'TCP' : r.protocol === '257' ? 'TCP+UDP' : `Proto ${r.protocol}`;
+    const portStr = r.minDstPort > 0 && r.maxDstPort > 0 ? `Puertos ${r.minDstPort}–${r.maxDstPort}` : 'Todos los puertos';
+    return `
+      <div class="rule-item">
+        <div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+            <strong>${esc(r.name)}</strong>
+            <span class="pill pill-game">🎮 ${isGuestAuto ? 'Invitados ' : ''}Anti-Juegos (${proto})</span>
+            <span class="pill ${r.enable ? 'pill-me' : 'pill-off'}">${r.enable ? 'Activa' : 'Pausada'}</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">
+            IP: <span class="chip">${esc(r.sourceIpMask || r.sourceIp)}</span> · ${esc(portStr)} · Descartar LAN → WAN
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="btn btn-danger-ghost btn-sm" data-ipf-del="${esc(r.id)}">Eliminar</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  listEl.innerHTML = ipfHtml + pcHtml;
+}
+
+function renderWifi() {
+  if (!state.snap) return;
+  const r24 = (state.snap.radios || []).find(r => r.id === 'DEV.WIFI.RD1');
+  const r5 = (state.snap.radios || []).find(r => r.id === 'DEV.WIFI.RD2');
+  if (r24) {
+    document.getElementById('rad24Badge').textContent = `Ch ${r24.channelInUsed || r24.channel} · ${r24.bwInUsed || r24.bandwidth}`;
+    document.getElementById('r24Power').value = r24.txPower;
+    document.getElementById('r24Channel').value = r24.autoChannel ? 'Auto' : String(r24.channel);
+    document.getElementById('r24Bw').value = r24.bandwidth;
+  }
+  if (r5) {
+    document.getElementById('rad5Badge').textContent = `Ch ${r5.channelInUsed || r5.channel} · ${r5.bwInUsed || r5.bandwidth}`;
+    document.getElementById('r5Power').value = r5.txPower;
+    document.getElementById('r5Channel').value = r5.autoChannel ? 'Auto' : String(r5.channel);
+    document.getElementById('r5Bw').value = r5.bandwidth;
+  }
+
+  const mainSsid = state.snap.ssids?.['DEV.WIFI.AP1'];
+  const guest24 = state.snap.ssids?.['DEV.WIFI.AP2'];
+  const guest5 = state.snap.ssids?.['DEV.WIFI.AP6'];
+  if (guest24) {
+    const bothOn = Boolean(guest24.enable && guest5?.enable);
+    const anyOn = Boolean(guest24.enable || guest5?.enable);
+    const ssidInp = document.getElementById('guestSsidInput');
+    if (document.activeElement !== ssidInp) ssidInp.value = guest24.essid;
+    document.getElementById('guestIsoChk').checked = Boolean(guest24.vapIsolation);
+    const badge = document.getElementById('guestBadge');
+    const btnTgl = document.getElementById('btnToggleGuest');
+    if (bothOn) {
+      badge.textContent = 'Encendida (2.4 + 5G)'; badge.className = 'pill pill-me';
+      btnTgl.textContent = 'Apagar'; btnTgl.className = 'btn btn-danger-ghost'; btnTgl.dataset.nextEn = '0';
+    } else if (anyOn) {
+      badge.textContent = 'Solo 1 banda'; badge.className = 'pill pill-warn';
+      btnTgl.textContent = 'Apagar'; btnTgl.className = 'btn btn-danger-ghost'; btnTgl.dataset.nextEn = '0';
+    } else {
+      badge.textContent = 'Apagada'; badge.className = 'pill pill-off';
+      btnTgl.textContent = 'Encender'; btnTgl.className = 'btn btn-green'; btnTgl.dataset.nextEn = '1';
+    }
+  }
+  if (mainSsid && guest24) {
+    const sel = document.getElementById('qrSsidSelect');
+    sel.options[0].value = mainSsid.essid; sel.options[0].textContent = `Principal (${mainSsid.essid})`;
+    sel.options[1].value = guest24.essid; sel.options[1].textContent = `Invitados (${guest24.essid})`;
+  }
+  updateQr();
+
+  // Guest Policy panel
+  const gp = state.snap.guestPolicy;
+  if (gp) {
+    if (!state.gpDirty) {
+      document.getElementById('gpEnabled').checked = Boolean(gp.enabled);
+      document.getElementById('gpBlockUdp').checked = Boolean(gp.blockUdpGames);
+      document.getElementById('gpBlockUrls').checked = Boolean(gp.blockHeavyUrls);
+      document.getElementById('gpUrls').value = (gp.heavyUrls || []).join(', ');
+      syncGpChipStates();
+      state.gpLoaded = true;
+    }
+    const gBadge = document.getElementById('guestPolicyBadge');
+    gBadge.textContent = gp.enabled ? 'Activo en Invitados ✓' : 'Desactivado';
+    gBadge.className = `pill ${gp.enabled ? 'pill-me' : 'pill-off'}`;
+    const gstIpfCnt = (state.snap.ipfRules || []).filter(r => r.name.startsWith('GstAG_')).length;
+    const gstUrlCnt = (state.snap.parentalRules || []).filter(r => r.name.startsWith('GstURL_')).length;
+    const gstDevs = Math.max(gstIpfCnt, gstUrlCnt);
+    const cntEl = document.getElementById('guestPolicyCount');
+    cntEl.textContent = gstDevs > 0 ? `${gstDevs} invitado(s) restringidos` : '0 invitados restringidos';
+    cntEl.className = `pill ${gstDevs > 0 ? 'pill-game' : 'pill-off'}`;
+  }
+}
+
+function parseGpUrlsInput() {
+  return Array.from(new Set(
+    document.getElementById('gpUrls').value
+      .split(/[\r\n,;\s]+/)
+      .map(s => s.trim().toLowerCase())
+      .filter(Boolean)
+  )).slice(0, 20);
+}
+function syncGpChipStates() {
+  const set = new Set(parseGpUrlsInput());
+  document.querySelectorAll('#gpUrlPresets [data-gp-url]').forEach(el => {
+    el.classList.toggle('on', set.has(el.dataset.gpUrl.toLowerCase()));
+  });
+}
+
+function updateQr() {
+  const ssid = document.getElementById('qrSsidSelect').value || 'MiRedWiFi';
+  const pass = document.getElementById('qrPassInput').value || '';
+  const escQr = (s) => s.replace(/([\\;,:"])/g, '\\$1');
+  const payload = pass ? `WIFI:T:WPA;S:${escQr(ssid)};P:${escQr(pass)};;` : `WIFI:T:nopass;S:${escQr(ssid)};;`;
+  document.getElementById('qrContainer').innerHTML = makeQrSvg(payload);
+}
+
+function renderHealth() {
+  const h = state.health;
+  if (!h) return;
+  const rx = h.pon.rxPower;
+  const rxOk = !h.pon.los && h.pon.regStatus === 5 && rx >= -25 && rx <= -8;
+  const badge = document.getElementById('ponStatusBadge');
+  badge.textContent = h.pon.los ? 'SIN SEÑAL (LOS)' : rxOk ? 'O5 Óptima ✓' : `O${h.pon.regStatus} Revisar`;
+  badge.className = `pill ${rxOk ? 'pill-me' : 'pill-warn'}`;
+  document.getElementById('ponRxVal').textContent = `${rx.toFixed(2)} dBm`;
+  const rxPct = Math.max(8, Math.min(100, Math.round(((rx + 32) / 24) * 100)));
+  const rxBar = document.getElementById('ponRxBar');
+  rxBar.style.width = `${rxPct}%`;
+  rxBar.style.background = rx >= -24 ? 'var(--green)' : rx >= -27 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('ponTxVal').textContent = `${h.pon.txPower.toFixed(2)} dBm`;
+  document.getElementById('ponTempVal').textContent = `${h.pon.tempC.toFixed(1)} °C`;
+  document.getElementById('ponVoltVal').textContent = `${h.pon.voltV.toFixed(2)} V`;
+  document.getElementById('ponCurVal').textContent = `${h.pon.currentMa.toFixed(1)} mA`;
+
+  document.getElementById('sysModelSub').textContent = `${h.system.manufacturer} ${h.system.model}`;
+  document.getElementById('sysCpuVal').textContent = `${h.system.cpuAvg}%`;
+  document.getElementById('sysCpuBar').style.width = `${Math.min(100, h.system.cpuAvg)}%`;
+  document.getElementById('sysMemVal').textContent = `${h.system.memUsage}%`;
+  document.getElementById('sysMemBar').style.width = `${Math.min(100, h.system.memUsage)}%`;
+  document.getElementById('sysUptimeVal').textContent = fmtUptime(h.system.uptimeSec);
+  document.getElementById('sysFwVal').textContent = h.system.firmware;
+  document.getElementById('sysSerialVal').textContent = h.system.serial;
+  document.getElementById('sysHwVal').textContent = h.system.hardware;
+
+  document.getElementById('wanStatusVal').textContent = `v4: ${h.wan.status4} · v6: ${h.wan.status6}`;
+  document.getElementById('wanIp4Val').textContent = h.wan.ip4 || '—';
+  document.getElementById('wanGw4Val').textContent = h.wan.gateway4 || '—';
+  document.getElementById('wanTrafficVal').textContent = `↓ ${fmtBytes(h.wan.rxBytes)} · ↑ ${fmtBytes(h.wan.txBytes)}`;
+  document.getElementById('wanIp6Val').textContent = h.wan.prefix6 || h.wan.ip6 || '—';
+  document.getElementById('wanDnsVal').textContent = [...(h.wan.dns4 || []), ...(h.wan.dns6 || [])].join('  |  ') || '—';
+}
+
+// ---- Actions ----
+async function refresh(silent = false) {
+  if (state.loading) return;
+  state.loading = true;
+  document.getElementById('refreshIcon').classList.add('spin');
+  document.getElementById('btnRefresh').disabled = true;
+  try {
+    state.snap = await api('GET', '/api/snapshot');
+    renderDevices();
+    renderParental();
+    renderWifi();
+    const gs = state.snap.guestAutoSync;
+    if (gs && (gs.applied?.length || gs.removed?.length)) {
+      if (gs.applied?.length) {
+        logLine(`Modo Invitados aplicado automáticamente → ${gs.applied.join(', ')}`, 'ok');
+        toast(`🎮 Reglas Invitados aplicadas: ${gs.applied.length}`, 'info');
+      }
+      if (gs.removed?.length) {
+        logLine(`Reglas de Invitados limpiadas → ${gs.removed.join(', ')}`, 'ok');
+      }
+    }
+    if (!silent) logLine(`Sincronizado (${state.snap.clients.length} equipos, ${state.snap.parentalRules.length + (state.snap.ipfRules?.length || 0)} reglas).`, 'ok');
+  } catch (err) {
+    logLine(`Error: ${err.message}`, 'err');
+    if (!silent) toast(err.message, 'err');
+    if (/contrase|clave|login/i.test(err.message)) openModal('pwdModal');
+  } finally {
+    state.loading = false;
+    document.getElementById('refreshIcon').classList.remove('spin');
+    document.getElementById('btnRefresh').disabled = false;
+  }
+}
+
+async function refreshHealth() {
+  try {
+    state.health = await api('GET', '/api/health');
+    renderHealth();
+    logLine(`Telemetría GPON/Sistema actualizada (RX ${state.health.pon.rxPower.toFixed(1)} dBm, CPU ${state.health.system.cpuAvg}%).`, 'ok');
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+}
+
+async function toggleDevice(action, mac, name, durationMinutes = 0) {
+  state.busyMacs.add(mac);
+  renderDevices();
+  try {
+    if (action === 'block') {
+      const r = await api('POST', '/api/block', { mac, label: name, durationMinutes });
+      logLine(`BLOQUEADO ${name} (${mac}) → ${r.summary}`, 'ok');
+      toast(durationMinutes > 0 ? `${name} pausado por ${durationMinutes} min` : `Internet cortado a ${name}`, 'err');
+    } else {
+      const r = await api('POST', '/api/unblock', { mac });
+      logLine(`DESBLOQUEADO ${name} (${mac}) → ${r.summary}`, 'ok');
+      toast(`Internet devuelto a ${name}`, 'ok');
+    }
+    state.snap = await api('GET', '/api/snapshot');
+    renderDevices(); renderParental();
+  } catch (err) {
+    logLine(`Error (${action} ${mac}): ${err.message}`, 'err');
+    toast(err.message, 'err');
+  } finally {
+    state.busyMacs.delete(mac);
+    renderDevices();
+  }
+}
+
+// ---- Wire Events ----
+document.getElementById('mainNav').addEventListener('click', (e) => {
+  const btn = e.target.closest('.nav-tab');
+  if (!btn) return;
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.view = btn.dataset.view;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(`view-${state.view}`).classList.add('active');
+  if (state.view === 'health' && !state.health) refreshHealth();
+});
+
+document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
+document.getElementById('btnRefresh').addEventListener('click', () => { refresh(false); if (state.view === 'health') refreshHealth(); });
+document.getElementById('btnRefreshHealth').addEventListener('click', () => refreshHealth());
+document.getElementById('logToggle').addEventListener('click', () => document.getElementById('logDrawer').classList.toggle('open'));
+
+// Password modal
+document.getElementById('btnPwdModal').addEventListener('click', () => { document.getElementById('inpPwd').value = ''; openModal('pwdModal'); });
+document.getElementById('btnPwdSave').addEventListener('click', async () => {
+  const password = document.getElementById('inpPwd').value;
+  if (!password) { toast('Escribe la contraseña', 'err'); return; }
+  await api('POST', '/api/password', { password, remember: document.getElementById('inpRemember').checked });
+  closeModal('pwdModal');
+  await refresh(false);
+});
+
+// Filters & Search
+document.getElementById('filterTabs').addEventListener('click', (e) => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  document.querySelectorAll('#filterTabs .tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active'); state.filter = t.dataset.filter; renderDevices();
+});
+document.getElementById('sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; renderDevices(); });
+document.getElementById('searchInput').addEventListener('input', (e) => { state.search = e.target.value; renderDevices(); });
+
+// Device list clicks
+document.getElementById('deviceList').addEventListener('click', async (e) => {
+  const tgl = e.target.closest('[data-action]');
+  if (tgl) return toggleDevice(tgl.dataset.action, tgl.dataset.mac, tgl.dataset.name, 0);
+
+  const ag = e.target.closest('[data-antigame-mac]');
+  if (ag) {
+    const mac = ag.dataset.antigameMac;
+    const ip = ag.dataset.ip;
+    const name = ag.dataset.name;
+    const nextOn = ag.dataset.agOn !== '1';
+    state.busyMacs.add(mac);
+    renderDevices();
+    try {
+      const r = await api('POST', '/api/antigame', { ip, mac, label: name, enable: nextOn });
+      logLine(`ANTI-JUEGOS ${name} (${ip}) → ${r.summary}`, 'ok');
+      toast(nextOn ? `🎮 Anti-Juegos activado en ${name}` : `Anti-Juegos quitado de ${name}`, nextOn ? 'info' : 'ok');
+      state.snap = await api('GET', '/api/snapshot');
+      renderDevices(); renderParental(); renderWifi();
+    } catch (err) {
+      logLine(`Error Anti-Juegos: ${err.message}`, 'err');
+      toast(err.message, 'err');
+    } finally {
+      state.busyMacs.delete(mac);
+      renderDevices();
+    }
+    return;
+  }
+
+  const tmr = e.target.closest('[data-open-timer]');
+  if (tmr) {
+    state.timerTarget = { mac: tmr.dataset.openTimer, name: tmr.dataset.name };
+    document.getElementById('timerModalSub').textContent = `Dispositivo: ${state.timerTarget.name} (${state.timerTarget.mac})`;
+    openModal('timerModal');
+    return;
+  }
+
+  const sch = e.target.closest('[data-open-sched]');
+  if (sch) {
+    document.querySelector('.nav-tab[data-view="parental"]').click();
+    const sel = document.getElementById('pcDevSelect');
+    sel.value = sch.dataset.openSched;
+    document.getElementById('pcManualMacWrap').style.display = 'none';
+    document.getElementById('pcRuleName').value = `Regla_${sch.dataset.name.replace(/[^a-zA-Z0-9]/g,'').slice(0,14)}`;
+    return;
+  }
+
+  const ed = e.target.closest('[data-edit-mac]');
+  if (ed) {
+    state.editingMac = ed.dataset.editMac;
+    document.getElementById('aliasModalSub').textContent = `MAC: ${state.editingMac}`;
+    document.getElementById('inpAlias').value = ed.dataset.curAlias || '';
+    openModal('aliasModal');
+    return;
+  }
+
+  const tr = e.target.closest('[data-trust-mac]');
+  if (tr) {
+    const nextTrusted = tr.dataset.trusted !== '1';
+    const r = await api('POST', '/api/trust', { mac: tr.dataset.trustMac, trusted: nextTrusted });
+    if (state.snap) state.snap.trusted = r.trusted;
+    renderDevices();
+    toast(nextTrusted ? 'Marcado como conocido ★' : 'Quitado de conocidos', 'info');
+    return;
+  }
+
+  const cp = e.target.closest('[data-copy]');
+  if (cp && cp.dataset.copy && cp.dataset.copy !== '—') {
+    navigator.clipboard.writeText(cp.dataset.copy).then(() => toast(`Copiado: ${cp.dataset.copy}`, 'info'));
+  }
+});
+
+// Timer options
+document.querySelectorAll('.timer-opt').forEach((el) => el.addEventListener('click', () => {
+  const mins = parseInt(el.dataset.mins, 10) || 0;
+  closeModal('timerModal');
+  if (state.timerTarget) toggleDevice('block', state.timerTarget.mac, state.timerTarget.name, mins);
+}));
+
+// Trust all unknowns
+document.getElementById('btnTrustAll').addEventListener('click', async () => {
+  const macs = (state.snap?.clients || []).map(c => c.mac);
+  const r = await api('POST', '/api/trust', { trustList: macs });
+  if (state.snap) state.snap.trusted = r.trusted;
+  renderDevices();
+  toast('Todos los dispositivos actuales marcados como conocidos', 'ok');
+});
+
+// Alias save
+document.getElementById('btnAliasSave').addEventListener('click', async () => {
+  const alias = document.getElementById('inpAlias').value.trim();
+  const r = await api('POST', '/api/alias', { mac: state.editingMac, alias });
+  if (state.snap) state.snap.aliases = r.aliases;
+  closeModal('aliasModal'); renderDevices(); renderParental();
+  toast(alias ? `Apodo guardado: ${alias}` : 'Apodo eliminado', 'ok');
+});
+
+// Manual MAC & Unblock All
+document.getElementById('btnManual').addEventListener('click', () => { document.getElementById('inpManualMac').value=''; document.getElementById('inpManualAlias').value=''; openModal('manualModal'); });
+document.getElementById('btnManualConfirm').addEventListener('click', async () => {
+  const mac = document.getElementById('inpManualMac').value.trim().toUpperCase();
+  const alias = document.getElementById('inpManualAlias').value.trim();
+  if (!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)) { toast('MAC inválida', 'err'); return; }
+  closeModal('manualModal');
+  if (alias) await api('POST', '/api/alias', { mac, alias }).catch(() => {});
+  await toggleDevice('block', mac, alias || 'Manual', 0);
+});
+document.getElementById('btnUnblockAll').addEventListener('click', async () => {
+  try {
+    const r = await api('POST', '/api/unblock-all');
+    logLine(`DESBLOQUEO TOTAL → ${r.summary}`, 'ok');
+    toast('Todos los bloqueos fueron eliminados', 'ok');
+    await refresh(true);
+  } catch (e) { toast(e.message, 'err'); }
+});
+
+// Parental Control builder
+document.getElementById('pcDevSelect').addEventListener('change', (e) => {
+  document.getElementById('pcManualMacWrap').style.display = e.target.value === '__MANUAL__' ? 'block' : 'none';
+});
+document.getElementById('pcMode').addEventListener('change', (e) => {
+  document.getElementById('pcUrlsWrap').style.display = e.target.value === 'BlackList' ? 'block' : 'none';
+});
+document.getElementById('pcDays').addEventListener('click', (e) => {
+  const p = e.target.closest('.day-pill'); if (p) p.classList.toggle('on');
+});
+document.querySelectorAll('[data-days]').forEach(el => el.addEventListener('click', () => {
+  const m = parseInt(el.dataset.days, 10);
+  document.querySelectorAll('#pcDays .day-pill').forEach(p => p.classList.toggle('on', (m & parseInt(p.dataset.bit, 10)) !== 0));
+}));
+document.querySelectorAll('[data-time]').forEach(el => el.addEventListener('click', () => {
+  const [s, e] = el.dataset.time.split('-');
+  document.getElementById('pcStartTime').value = s;
+  document.getElementById('pcEndTime').value = e;
+}));
+document.getElementById('urlPresets').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-url]'); if (!c) return;
+  const ta = document.getElementById('pcUrls');
+  const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (!lines.includes(c.dataset.url)) lines.push(c.dataset.url);
+  ta.value = lines.join('\n');
+});
+document.getElementById('btnSaveParental').addEventListener('click', async () => {
+  const sel = document.getElementById('pcDevSelect').value;
+  const mac = sel === '__MANUAL__' ? document.getElementById('pcManualMac').value.trim().toUpperCase() : sel;
+  const name = document.getElementById('pcRuleName').value.trim() || 'Regla_WiFi';
+  const filterMode = document.getElementById('pcMode').value;
+  let week = 0;
+  document.querySelectorAll('#pcDays .day-pill.on').forEach(p => week += parseInt(p.dataset.bit, 10));
+  if (week === 0) { toast('Selecciona al menos un día', 'err'); return; }
+  const [sh, sm] = document.getElementById('pcStartTime').value.split(':').map(Number);
+  const [eh, em] = document.getElementById('pcEndTime').value.split(':').map(Number);
+  const urls = document.getElementById('pcUrls').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const btn = document.getElementById('btnSaveParental');
+  btn.disabled = true;
+  try {
+    const r = await api('POST', '/api/parental/save', { mac, name, filterMode, week, startHour: sh, startMin: sm, endHour: eh, endMin: em, urls });
+    logLine(r.summary, 'ok');
+    toast(r.summary, 'ok');
+    document.getElementById('pcRuleName').value = '';
+    await refresh(true);
+  } catch (e) { toast(e.message, 'err'); }
+  finally { btn.disabled = false; }
+});
+document.getElementById('parentalList').addEventListener('click', async (e) => {
+  const ipfDel = e.target.closest('[data-ipf-del]');
+  if (ipfDel) {
+    ipfDel.disabled = true;
+    try { await api('POST', '/api/ipfilter/delete', { id: ipfDel.dataset.ipfDel }); toast('Regla Anti-Juegos eliminada', 'ok'); await refresh(true); }
+    catch (err) { toast(err.message, 'err'); ipfDel.disabled = false; }
+    return;
+  }
+  const del = e.target.closest('[data-pc-del]');
+  if (del) {
+    del.disabled = true;
+    try { await api('POST', '/api/parental/delete', { id: del.dataset.pcDel }); toast('Regla eliminada', 'ok'); await refresh(true); }
+    catch (err) { toast(err.message, 'err'); del.disabled = false; }
+    return;
+  }
+  const tgl = e.target.closest('[data-pc-toggle]');
+  if (tgl) {
+    tgl.disabled = true;
+    try { await api('POST', '/api/parental/toggle', { id: tgl.dataset.pcToggle, enable: tgl.dataset.pcEn === '1' }); toast('Estado de regla actualizado', 'info'); await refresh(true); }
+    catch (err) { toast(err.message, 'err'); tgl.disabled = false; }
+  }
+});
+
+// Wi-Fi Radio & Guest & QR
+async function applyRadio(id, pId, cId, bId, btnId) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = true;
+  try {
+    const r = await api('POST', '/api/wifi/radio', {
+      id,
+      txPower: document.getElementById(pId).value,
+      channel: document.getElementById(cId).value,
+      bandwidth: document.getElementById(bId).value,
+    });
+    logLine(r.summary, 'ok');
+    toast(r.summary, 'ok');
+    setTimeout(() => refresh(true), 4000);
+  } catch (e) { toast(e.message, 'err'); }
+  finally { btn.disabled = false; }
+}
+document.getElementById('btnApply24').addEventListener('click', () => applyRadio('DEV.WIFI.RD1', 'r24Power', 'r24Channel', 'r24Bw', 'btnApply24'));
+document.getElementById('btnApply5').addEventListener('click', () => applyRadio('DEV.WIFI.RD2', 'r5Power', 'r5Channel', 'r5Bw', 'btnApply5'));
+
+document.getElementById('btnSaveGuest').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const essid = document.getElementById('guestSsidInput').value.trim();
+  const passphrase = document.getElementById('guestPassInput').value;
+  const vapIsolation = document.getElementById('guestIsoChk').checked;
+  if (!essid) { toast('Escribe un nombre para la red de invitados', 'err'); return; }
+  if (passphrase && passphrase.length < 8) { toast('La contraseña WPA2 requiere mínimo 8 caracteres', 'err'); return; }
+  btn.disabled = true;
+  try {
+    const r = await api('POST', '/api/wifi/guest-config', { essid, passphrase, enable: true, vapIsolation });
+    logLine(r.summary, 'ok');
+    toast(r.summary, 'ok');
+    // Sync QR automatically to the newly configured Guest Wi-Fi
+    const sel = document.getElementById('qrSsidSelect');
+    sel.options[1].value = essid;
+    sel.options[1].textContent = `Invitados (${essid})`;
+    sel.value = essid;
+    if (passphrase) document.getElementById('qrPassInput').value = passphrase;
+    updateQr();
+    await refresh(true);
+  } catch (err) { toast(err.message, 'err'); }
+  finally { btn.disabled = false; }
+});
+
+document.getElementById('btnToggleGuest').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const enable = btn.dataset.nextEn === '1';
+  btn.disabled = true;
+  try {
+    await api('POST', '/api/wifi/guest', { enable });
+    toast(enable ? 'Red de Invitados ENCENDIDA' : 'Red de Invitados APAGADA', enable ? 'ok' : 'info');
+    logLine(`Red de Invitados (SSID2) → ${enable ? 'ON' : 'OFF'}`, 'ok');
+    await refresh(true);
+  } catch (err) { toast(err.message, 'err'); }
+  finally { btn.disabled = false; }
+});
+
+// Guest Anti-Games / Lightweight Platforms Policy
+['gpEnabled', 'gpBlockUdp', 'gpBlockUrls', 'gpUrls'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { state.gpDirty = true; if (id === 'gpUrls') syncGpChipStates(); });
+  document.getElementById(id).addEventListener('change', () => { state.gpDirty = true; });
+});
+document.getElementById('gpUrlPresets').addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-gp-url]');
+  if (!chip) return;
+  const domain = chip.dataset.gpUrl.toLowerCase();
+  let cur = parseGpUrlsInput();
+  if (cur.includes(domain)) cur = cur.filter(x => x !== domain);
+  else if (cur.length < 20) cur.push(domain);
+  else { toast('Máximo 20 sitios por invitado', 'warn'); return; }
+  document.getElementById('gpUrls').value = cur.join(', ');
+  state.gpDirty = true;
+  syncGpChipStates();
+});
+document.getElementById('btnSaveGuestPolicy').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const payload = {
+      enabled: document.getElementById('gpEnabled').checked,
+      blockUdpGames: document.getElementById('gpBlockUdp').checked,
+      blockHeavyUrls: document.getElementById('gpBlockUrls').checked,
+      heavyUrls: parseGpUrlsInput(),
+    };
+    const r = await api('POST', '/api/wifi/guest-policy', payload);
+    state.gpDirty = false;
+    logLine(r.summary, 'ok');
+    toast(r.summary, 'ok');
+    await refresh(true);
+  } catch (err) { toast(err.message, 'err'); }
+  finally { btn.disabled = false; }
+});
+
+document.getElementById('qrSsidSelect').addEventListener('change', updateQr);
+document.getElementById('qrPassInput').addEventListener('input', updateQr);
+document.getElementById('btnFillWpa').addEventListener('click', async () => {
+  try {
+    const r = await api('GET', '/api/wifi/wpa-hint');
+    document.getElementById('qrPassInput').value = r.password || '';
+    updateQr();
+    toast('QR generado con la clave WPA del módem', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+});
+document.getElementById('btnDownloadQr').addEventListener('click', () => {
+  const svg = document.getElementById('qrContainer').innerHTML;
+  const ssid = document.getElementById('qrSsidSelect').value || 'WiFi';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  a.download = `QR_${ssid}.svg`;
+  a.click();
+});
+
+// Reboot
+document.getElementById('btnRebootModal').addEventListener('click', () => openModal('rebootModal'));
+document.getElementById('btnConfirmReboot').addEventListener('click', async () => {
+  closeModal('rebootModal');
+  try {
+    const r = await api('POST', '/api/reboot');
+    logLine(r.summary, 'err');
+    toast('Módem reiniciándose... volverá en ~2–4 min', 'warn');
+  } catch (e) { toast(e.message, 'err'); }
+});
+
+// Auto-refresh & Live 1-second timer countdown tick
+function startAuto() {
+  if (state.autoTimer) clearInterval(state.autoTimer);
+  if (document.getElementById('chkAuto').checked) {
+    state.autoTimer = setInterval(() => {
+      if (state.busyMacs.size === 0 && !state.loading) refresh(true);
+    }, 8000);
+  }
+}
+document.getElementById('chkAuto').addEventListener('change', startAuto);
+
+setInterval(() => {
+  const now = Date.now();
+  document.querySelectorAll('[data-timer-exp]').forEach((el) => {
+    const exp = Number(el.dataset.timerExp);
+    const rem = Math.max(0, Math.floor((exp - now) / 1000));
+    el.textContent = `⏱ ${fmtPad(Math.floor(rem / 60))}:${fmtPad(rem % 60)}`;
+  });
+}, 1000);
+
+// Init
+(async () => {
+  try {
+    const info = await api('GET', '/api/init');
+    if (info.hasSavedPassword) {
+      await refresh(false);
+      startAuto();
+    } else {
+      document.getElementById('deviceList').innerHTML = `<div class="empty">Ingresa la clave de tu router ZTE para comenzar.</div>`;
+      openModal('pwdModal');
+    }
+  } catch (err) { toast(err.message, 'err'); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Local credentials & sensitive device data (NEVER commit!)
+cred.dpapi
+aliases.json
+trusted.json
+guest_policy.json
+
+# Embedded Chromium/Edge UI profile & browser cache
+.ui_profile/
+
+# Legacy prototype scripts & temporary files
+ControlWiFi_ZTE.ps1
+*.log
+*.tmp
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
