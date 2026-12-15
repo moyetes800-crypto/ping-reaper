@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'com.pingreaper.app'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.pingreaper.app"
@@ -17,9 +17,6 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-        }
-        debug {
-            applicationIdSuffix ""
         }
     }
 
