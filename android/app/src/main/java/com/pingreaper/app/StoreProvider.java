@@ -14,6 +14,9 @@ public interface StoreProvider {
     /** Returns current Wi-Fi SSID if available, or null when unavailable/no Location permission. */
     String getWifiSsid();
 
+    /** Returns active IPv4 default gateway (e.g. 192.168.1.254 or 192.168.1.1), or null if unknown. */
+    String getDefaultGateway();
+
     /** Returns local non-loopback IPv4 addresses of this phone (for anti-self-block). */
     Set<String> getLocalIpv4Addresses();
 

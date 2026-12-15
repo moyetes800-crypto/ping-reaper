@@ -894,18 +894,34 @@
   </footer>
 </div>
 
-<!-- MODAL: PASSWORD -->
+<!-- MODAL: PASSWORD & MULTI-ZTE ROUTER CONFIG -->
 <div class="modal-backdrop" id="pwdModal">
   <div class="modal">
-    <h3>Acceso al router ZTE</h3>
-    <p id="pwdModalDesc">Ingresa la contraseña de administrador (usuario <strong>TELMEX</strong>). Se guarda cifrada por red Wi-Fi con Windows DPAPI.</p>
+    <h3>Conexión al router ZTE</h3>
+    <p id="pwdModalDesc">Compatible con módems ZTE (Telmex, Totalplay, Megacable, etc.). La llave RSA y HTTP/HTTPS se detectan automáticamente.</p>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.24);margin-bottom:10px;font-size:12px;">
       <span>Red detectada: <strong id="pwdSsidLabel" style="color:var(--blue);">—</strong></span>
-      <span id="pwdVaultBadge" style="font-size:11px;color:var(--text-muted);">Bóveda DPAPI</span>
+      <span id="pwdVaultBadge" style="font-size:11px;color:var(--text-muted);">Bóveda cifrada</span>
     </div>
-    <div class="field"><label>Contraseña del router</label><input type="password" id="inpPwd" placeholder="Clave WPA de la etiqueta del módem" /></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>IP del módem (Gateway)</label>
+        <input type="text" id="inpHost" value="192.168.1.254" placeholder="192.168.1.254" />
+      </div>
+      <div class="field">
+        <label>Usuario del módem</label>
+        <input type="text" id="inpUser" value="TELMEX" placeholder="TELMEX / admin / user" />
+      </div>
+    </div>
+    <div class="preset-chips" style="margin-top:-4px;margin-bottom:10px;">
+      <span class="preset-chip" data-zte-host="192.168.1.254" data-zte-user="TELMEX">Telmex (.254)</span>
+      <span class="preset-chip" data-zte-host="192.168.1.1" data-zte-user="admin">ZTE/Totalplay (.1)</span>
+      <span class="preset-chip" data-zte-host="192.168.100.1" data-zte-user="root">ZTE (.100.1)</span>
+      <span class="preset-chip" data-zte-user="user">Usuario: user</span>
+    </div>
+    <div class="field"><label>Contraseña del router</label><input type="password" id="inpPwd" placeholder="Clave WPA o admin de la etiqueta del módem" /></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);cursor:pointer;">
-      <input type="checkbox" id="inpRemember" checked style="accent-color:var(--blue);" /> Recordar clave cifrada solo para esta red
+      <input type="checkbox" id="inpRemember" checked style="accent-color:var(--blue);" /> Recordar conexión cifrada solo para esta red
     </label>
     <div class="modal-actions">
       <button class="btn" data-close="pwdModal">Cancelar</button>
@@ -992,6 +1008,8 @@ const state = {
   gpLoaded: false,
   gpDirty: false,
   currentSsid: '',
+  routerHost: '192.168.1.254',
+  routerUser: 'TELMEX',
   savedNetworks: [],
 };
 
@@ -1289,10 +1307,12 @@ function renderDevices() {
   // Header radio pills
   if (state.snap) {
     if (state.snap.currentSsid) state.currentSsid = state.snap.currentSsid;
+    if (state.snap.routerHost) state.routerHost = state.snap.routerHost;
+    if (state.snap.routerUser) state.routerUser = state.snap.routerUser;
     if (Array.isArray(state.snap.savedNetworks)) state.savedNetworks = state.snap.savedNetworks;
     document.getElementById('lastSyncText').textContent = `Actualizado ${state.snap.timestamp}`;
     const ssidLabel = state.currentSsid && state.currentSsid !== '__ETHERNET__' ? state.currentSsid : 'Ethernet';
-    const pills = [`<span>ZTE F670L · 192.168.1.254</span>`, `<span class="radio-pill" title="Red Wi-Fi actual (bóveda multi-red activa)">📶 ${esc(ssidLabel)}</span>`];
+    const pills = [`<span>ZTE · ${esc(state.routerHost)}</span>`, `<span class="radio-pill" title="Red Wi-Fi actual (bóveda multi-red activa)">📶 ${esc(ssidLabel)}</span>`];
     for (const r of state.snap.radios || []) {
       const ch = r.channelInUsed || r.channel;
       const pwr = r.txPower === 'Maximum' ? 'MAX' : r.txPower;
@@ -1689,28 +1709,43 @@ document.getElementById('btnRefresh').addEventListener('click', () => { refresh(
 document.getElementById('btnRefreshHealth').addEventListener('click', () => refreshHealth());
 document.getElementById('logToggle').addEventListener('click', () => document.getElementById('logDrawer').classList.toggle('open'));
 
-// Password modal (multi-network DPAPI vault)
+// Password & Multi-ZTE router modal (multi-network encrypted vault)
 async function openPwdModalForCurrentNet() {
   try {
     const info = await api('GET', '/api/init');
     state.currentSsid = info.currentSsid || '__ETHERNET__';
+    state.routerHost = info.routerHost || info.detectedGateway || '192.168.1.254';
+    state.routerUser = info.routerUser || 'TELMEX';
     state.savedNetworks = info.savedNetworks || [];
   } catch {}
   const ssidText = state.currentSsid === '__ETHERNET__' ? 'Ethernet / LAN' : (state.currentSsid || 'Red actual');
   document.getElementById('pwdSsidLabel').textContent = ssidText;
   document.getElementById('pwdVaultBadge').textContent = `${state.savedNetworks.length} red(es) guardada(s)`;
+  document.getElementById('inpHost').value = state.routerHost;
+  document.getElementById('inpUser').value = state.routerUser;
   document.getElementById('inpPwd').value = '';
   openModal('pwdModal');
 }
+document.querySelectorAll('[data-zte-host], [data-zte-user]').forEach(chip => chip.addEventListener('click', () => {
+  if (chip.dataset.zteHost) document.getElementById('inpHost').value = chip.dataset.zteHost;
+  if (chip.dataset.zteUser) document.getElementById('inpUser').value = chip.dataset.zteUser;
+}));
 document.getElementById('btnPwdModal').addEventListener('click', () => openPwdModalForCurrentNet());
 document.getElementById('btnPwdSave').addEventListener('click', async () => {
+  const host = document.getElementById('inpHost').value.trim() || '192.168.1.254';
+  const user = document.getElementById('inpUser').value.trim() || 'TELMEX';
   const password = document.getElementById('inpPwd').value;
   if (!password) { toast('Escribe la contraseña', 'err'); return; }
   const r = await api('POST', '/api/password', {
+    host,
+    user,
     password,
+    protocol: 'auto',
     ssid: state.currentSsid || undefined,
     remember: document.getElementById('inpRemember').checked,
   });
+  state.routerHost = r.routerHost || host;
+  state.routerUser = r.routerUser || user;
   state.savedNetworks = r.savedNetworks || state.savedNetworks;
   closeModal('pwdModal');
   await refresh(false);
@@ -2065,12 +2100,14 @@ setInterval(() => {
   try {
     const info = await api('GET', '/api/init');
     state.currentSsid = info.currentSsid || '__ETHERNET__';
+    state.routerHost = info.routerHost || info.detectedGateway || '192.168.1.254';
+    state.routerUser = info.routerUser || 'TELMEX';
     state.savedNetworks = info.savedNetworks || [];
     if (info.hasSavedPassword) {
       await refresh(false);
       startAuto();
     } else {
-      document.getElementById('deviceList').innerHTML = `<div class="empty">Ingresa la clave de tu router ZTE para comenzar.</div>`;
+      document.getElementById('deviceList').innerHTML = `<div class="empty">Ingresa la IP, usuario y clave de tu router ZTE para comenzar.</div>`;
       await openPwdModalForCurrentNet();
     }
   } catch (err) { toast(err.message, 'err'); }

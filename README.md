@@ -1,6 +1,6 @@
 # ping-reaper
 
-A zero-dependency Windows desktop control panel for **ZTE ZXHN F670L / F670L1FXS** routers (Telmex Infinitum firmware), built with pure Node.js. It replaces the router's slow legacy web interface with a fast native-style app window offering real-time device monitoring, dual-stack internet cutoffs, guest anti-gaming rules, schedules, Wi-Fi QR sharing, and live GPON fiber telemetry.
+A zero-dependency Windows & Android control panel for **ZTE GPON routers** (`ZXHN F670L / F670L1FXS / F680 / F6600P` — Telmex Infinitum, Totalplay, Megacable, and other ZTE Lua/XML firmwares), built with pure Node.js (Windows) and native Java (Android). It replaces the router's slow legacy web interface with a fast app window offering real-time device monitoring, dual-stack internet cutoffs, guest anti-gaming rules, schedules, Wi-Fi QR sharing, automatic RSA key & HTTPS/HTTP detection, and live GPON fiber telemetry.
 
 ![ping-reaper Devices Dashboard](docs/01-devices.png)
 
@@ -83,7 +83,7 @@ No `npm install` is required. The backend uses only built-in Node.js modules (`h
    cd ping-reaper
    ```
 2. Run **`Abrir_Control_WiFi.bat`** (or double-click **`launch.vbs`** to launch without a console window).
-3. On first launch, enter your router admin password (default username `TELMEX`, usually the WPA passphrase printed on the router label).
+3. On first launch, enter your router's **Gateway IP** (auto-detected, e.g. `192.168.1.254` or `192.168.1.1`), **username** (e.g. `TELMEX`, `admin`, `user`, `root`), and **password**. Both the router's RSA public key and HTTP/HTTPS transport are detected automatically.
 4. The password is stored locally in a per-SSID encrypted **Windows DPAPI** vault (`creds_vault.dpapi`, scoped to the current Windows user), so switching between multiple Wi-Fi networks automatically selects the matching saved router password without overwriting others.
 
 ### Optional Environment Variables

@@ -19,7 +19,7 @@ public final class RouterService {
     private final ScheduledExecutorService timerExec = Executors.newScheduledThreadPool(1);
 
     private final Map<String, String> vault = new ConcurrentHashMap<>();
-    private final Map<String, String> sessionPasswords = new ConcurrentHashMap<>();
+    private final Map<String, RouterProfile> sessionProfiles = new ConcurrentHashMap<>();
     private final Map<String, TimerEntry> activeTimers = new ConcurrentHashMap<>();
     private final Map<String, TrafficSample> trafficPrev = new ConcurrentHashMap<>();
     private final Set<String> protectedMacs = ConcurrentHashMap.newKeySet();
@@ -27,6 +27,35 @@ public final class RouterService {
     private volatile String cachedNetKey = "";
     private volatile String cachedNetLabel = "";
     private volatile long cachedNetTs = 0;
+
+    public static final class RouterProfile {
+        public final String host, user, password, protocol;
+        public RouterProfile(String host, String user, String password, String protocol) {
+            this.host = (host == null || host.trim().isEmpty()) ? ZteClient.DEFAULT_HOST : host.trim();
+            this.user = (user == null || user.trim().isEmpty()) ? ZteClient.DEFAULT_USER : user.trim();
+            this.password = password == null ? "" : password;
+            this.protocol = (protocol == null || protocol.isEmpty()) ? "auto" : protocol;
+        }
+        String toVaultValue() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("host", host); m.put("user", user); m.put("password", password); m.put("protocol", protocol);
+            return MiniJson.stringify(m);
+        }
+        static RouterProfile fromVaultValue(String raw, String fallbackHost) {
+            String gw = (fallbackHost == null || fallbackHost.isEmpty()) ? ZteClient.DEFAULT_HOST : fallbackHost;
+            if (raw == null || raw.isEmpty()) return new RouterProfile(gw, ZteClient.DEFAULT_USER, "", "auto");
+            if (raw.trim().startsWith("{")) {
+                Map<String, Object> m = MiniJson.parseObject(raw);
+                return new RouterProfile(
+                        MiniJson.str(m, "host", gw),
+                        MiniJson.str(m, "user", ZteClient.DEFAULT_USER),
+                        MiniJson.str(m, "password", ""),
+                        MiniJson.str(m, "protocol", "auto")
+                );
+            }
+            return new RouterProfile(ZteClient.DEFAULT_HOST, ZteClient.DEFAULT_USER, raw, "auto");
+        }
+    }
 
     private static final class TimerEntry {
         final long expiresAt;
@@ -59,6 +88,11 @@ public final class RouterService {
         routerExec.shutdownNow();
     }
 
+    private String detectedGateway() {
+        String gw = store.getDefaultGateway();
+        return (gw != null && !gw.isEmpty() && !"0.0.0.0".equals(gw)) ? gw : ZteClient.DEFAULT_HOST;
+    }
+
     // ---- Multi-Wi-Fi network identification (SSID first, TLS cert fingerprint zero-GPS fallback) ----
     public synchronized String[] detectNetwork(boolean force) {
         long now = System.currentTimeMillis();
@@ -72,61 +106,72 @@ public final class RouterService {
             cachedNetTs = now;
             return new String[]{cachedNetKey, cachedNetLabel};
         }
-        String certFp = ZteClient.probeRouterCertId();
+        String gw = detectedGateway();
+        String certFp = ZteClient.probeRouterCertId(gw);
         if (certFp != null && !certFp.isEmpty()) {
             cachedNetKey = "cert:" + certFp;
-            cachedNetLabel = "Router ZTE (" + certFp.substring(0, Math.min(6, certFp.length())) + ")";
+            cachedNetLabel = "Router ZTE (" + gw + ")";
             cachedNetTs = now;
             return new String[]{cachedNetKey, cachedNetLabel};
         }
-        cachedNetKey = "default";
-        cachedNetLabel = "Red Wi-Fi Actual";
+        cachedNetKey = "gw:" + gw;
+        cachedNetLabel = "Red (" + gw + ")";
         cachedNetTs = now;
         return new String[]{cachedNetKey, cachedNetLabel};
     }
 
-    public String getActivePassword(boolean forceNet) {
+    public RouterProfile getActiveProfile(boolean forceNet) {
         String[] net = detectNetwork(forceNet);
         String key = net[0];
-        if (sessionPasswords.containsKey(key)) return sessionPasswords.get(key);
-        if (vault.containsKey(key)) return vault.get(key);
-        // Also check cert fallback when SSID just became available after saving by cert
+        String gw = detectedGateway();
+        if (sessionProfiles.containsKey(key)) return sessionProfiles.get(key);
+        if (vault.containsKey(key)) return RouterProfile.fromVaultValue(vault.get(key), gw);
         if (key.startsWith("ssid:")) {
-            String certFp = ZteClient.probeRouterCertId();
+            String certFp = ZteClient.probeRouterCertId(gw);
             if (certFp != null && !certFp.isEmpty()) {
                 String ck = "cert:" + certFp;
                 if (vault.containsKey(ck)) {
-                    String pwd = vault.get(ck);
-                    vault.put(key, pwd);
+                    String raw = vault.get(ck);
+                    vault.put(key, raw);
                     try { store.saveVault(new LinkedHashMap<>(vault)); } catch (Exception ignored) {}
-                    return pwd;
+                    return RouterProfile.fromVaultValue(raw, gw);
                 }
             }
         }
-        return "";
+        return new RouterProfile(gw, ZteClient.DEFAULT_USER, "", "auto");
     }
 
-    private String requirePassword(boolean forceNet) {
+    public String getActivePassword(boolean forceNet) {
+        return getActiveProfile(forceNet).password;
+    }
+
+    private RouterProfile requireProfile(boolean forceNet) {
         String[] net = detectNetwork(forceNet);
-        String pwd = getActivePassword(false);
-        if (pwd == null || pwd.isEmpty()) {
-            throw new IllegalStateException("No hay contraseña guardada para \"" + net[1] + "\". Ingresa la clave del router.");
+        RouterProfile prof = getActiveProfile(false);
+        if (prof.password == null || prof.password.isEmpty()) {
+            throw new IllegalStateException("No hay contraseña guardada para \"" + net[1] + "\". Ingresa los datos del router.");
         }
-        return pwd;
+        return prof;
     }
 
-    public Map<String, Object> savePassword(String password, boolean remember, boolean clearSaved) {
+    public Map<String, Object> saveProfile(String host, String user, String password, String protocol, boolean remember, boolean clearSaved) {
         String[] net = detectNetwork(true);
         String key = net[0];
         String label = net[1];
-        if (password != null && !password.isEmpty()) sessionPasswords.put(key, password);
-        else sessionPasswords.remove(key);
+        String cleanHost = (host == null || host.trim().isEmpty()) ? detectedGateway() : host.trim();
+        String cleanUser = (user == null || user.trim().isEmpty()) ? ZteClient.DEFAULT_USER : user.trim();
+        if (!cleanHost.matches("^[a-zA-Z0-9.\\-:]+$")) {
+            throw new IllegalArgumentException("IP o host del router inválido.");
+        }
+        RouterProfile prof = new RouterProfile(cleanHost, cleanUser, password, protocol);
+        if (password != null && !password.isEmpty()) sessionProfiles.put(key, prof);
+        else sessionProfiles.remove(key);
 
         if (remember && password != null && !password.isEmpty()) {
-            vault.put(key, password);
-            // Also mirror under cert fingerprint so even if GPS is turned off later, home network still auto-connects!
-            String certFp = ZteClient.probeRouterCertId();
-            if (certFp != null && !certFp.isEmpty()) vault.put("cert:" + certFp, password);
+            String val = prof.toVaultValue();
+            vault.put(key, val);
+            String certFp = ZteClient.probeRouterCertId(cleanHost);
+            if (certFp != null && !certFp.isEmpty()) vault.put("cert:" + certFp, val);
             store.saveVault(new LinkedHashMap<>(vault));
         } else if (clearSaved) {
             vault.remove(key);
@@ -135,6 +180,8 @@ public final class RouterService {
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("ok", true);
         res.put("ssid", label);
+        res.put("routerHost", prof.host);
+        res.put("routerUser", prof.user);
         res.put("hasSavedPassword", password != null && !password.isEmpty());
         res.put("savedNetworks", getSavedNetworkLabels());
         return res;
@@ -231,10 +278,10 @@ public final class RouterService {
     }
 
     // ---- Serialized ZTE Router Session Wrapper ----
-    private <T> T withRouter(String password, RouterAction<T> fn) throws Exception {
+    private <T> T withRouter(RouterProfile prof, RouterAction<T> fn) throws Exception {
         Future<T> fut = routerExec.submit(() -> {
-            ZteClient zte = new ZteClient();
-            zte.login(password);
+            ZteClient zte = new ZteClient(prof.host, prof.user, prof.protocol);
+            zte.login(prof.password);
             try {
                 return fn.run(zte);
             } finally {
@@ -535,24 +582,27 @@ public final class RouterService {
     // ---- 1. Init Payload ----
     public Map<String, Object> getInitInfo() {
         String[] net = detectNetwork(true);
-        String pwd = getActivePassword(false);
+        RouterProfile prof = getActiveProfile(false);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("hasSavedPassword", pwd != null && !pwd.isEmpty());
+        out.put("hasSavedPassword", prof.password != null && !prof.password.isEmpty());
         out.put("currentSsid", net[1]);
         out.put("savedNetworks", getSavedNetworkLabels());
         out.put("localMacs", new ArrayList<>(protectedMacs));
         out.put("aliases", loadAliases());
-        out.put("routerHost", ZteClient.ROUTER_HOST);
+        out.put("routerHost", prof.host);
+        out.put("routerUser", prof.user);
+        out.put("routerProtocol", prof.protocol);
+        out.put("detectedGateway", detectedGateway());
         return out;
     }
 
     // ---- 2. Snapshot ----
     public Map<String, Object> getSnapshot() throws Exception {
-        String pwd = requirePassword(true);
+        RouterProfile prof = requireProfile(true);
         String[] net = detectNetwork(false);
         Set<String> localIps = store.getLocalIpv4Addresses();
 
-        return withRouter(pwd, (zte) -> {
+        return withRouter(prof, (zte) -> {
             long nowMs = System.currentTimeMillis();
 
             // Radios & SSIDs
@@ -761,6 +811,8 @@ public final class RouterService {
             snap.put("trusted", trusted);
             snap.put("localMacs", new ArrayList<>(protectedMacs));
             snap.put("currentSsid", displaySsid);
+            snap.put("routerHost", zte.getHost());
+            snap.put("routerUser", zte.getUser());
             snap.put("savedNetworks", getSavedNetworkLabels());
             snap.put("timestamp", ZteClient.nowTimeStr());
             return snap;
@@ -781,14 +833,14 @@ public final class RouterService {
         if (protectedMacs.contains(macUpper)) {
             throw new IllegalStateException("Protección anti-autobloqueo: no puedes bloquear este mismo dispositivo.");
         }
-        String pwd = requirePassword(false);
+        RouterProfile prof = requireProfile(false);
         String[] parts = macUpper.split(":");
         String safe = (label == null || label.isEmpty() ? "Dev" : label.replaceAll("[^a-zA-Z0-9_]", "_"));
         if (safe.isEmpty()) safe = "Dev";
         if (safe.length() > 18) safe = safe.substring(0, 18);
         String ruleName = "Blk_" + safe + "_" + parts[4] + parts[5];
 
-        Map<String, Object> res = withRouter(pwd, (zte) -> {
+        Map<String, Object> res = withRouter(prof, (zte) -> {
             List<String> steps = new ArrayList<>();
 
             // Layer 1: Control Parental
@@ -864,7 +916,7 @@ public final class RouterService {
             long exp = System.currentTimeMillis() + durationMinutes * 60_000L;
             ScheduledFuture<?> f = timerExec.schedule(() -> {
                 activeTimers.remove(macUpper);
-                try { unblockMacWithPassword(pwd, macUpper, false); } catch (Exception ignored) {}
+                try { unblockMacWithProfile(prof, macUpper, false); } catch (Exception ignored) {}
             }, durationMinutes, TimeUnit.MINUTES);
             activeTimers.put(macUpper, new TimerEntry(exp, f));
             res.put("expiresAt", exp);
@@ -874,10 +926,10 @@ public final class RouterService {
     }
 
     public Map<String, Object> unblockMac(String mac, boolean unblockAll) throws Exception {
-        return unblockMacWithPassword(requirePassword(false), mac, unblockAll);
+        return unblockMacWithProfile(requireProfile(false), mac, unblockAll);
     }
 
-    private Map<String, Object> unblockMacWithPassword(String pwd, String mac, boolean unblockAll) throws Exception {
+    private Map<String, Object> unblockMacWithProfile(RouterProfile prof, String mac, boolean unblockAll) throws Exception {
         String macUpper = mac == null ? "" : mac.trim().toUpperCase(Locale.US);
         if (unblockAll) {
             for (String m : new ArrayList<>(activeTimers.keySet())) clearTimer(m);
@@ -885,7 +937,7 @@ public final class RouterService {
             clearTimer(macUpper);
         }
 
-        return withRouter(pwd, (zte) -> {
+        return withRouter(prof, (zte) -> {
             int rmPc = 0, rmFw = 0, rmAcl = 0, rmIpf = 0;
 
             zte.loadView("parentCtrl");
@@ -973,7 +1025,7 @@ public final class RouterService {
         if (safe.length() > 16) safe = safe.substring(0, 16);
         String ruleName = "AG_" + safe + "_" + sfx;
 
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             zte.loadView("filterCriteria");
             List<Map<String, Object>> cur = parseIpFilterRules(zte.getData("firewall_ipfilter_lua.lua"));
             List<Map<String, Object>> matching = new ArrayList<>();
@@ -1013,7 +1065,7 @@ public final class RouterService {
     }
 
     public Map<String, Object> deleteIpFilterRule(String id) throws Exception {
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             deleteIpFilterRuleInSession(zte, id);
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("ok", true);
@@ -1054,7 +1106,7 @@ public final class RouterService {
         String instId = MiniJson.str(cfg, "id", "-1");
         boolean en = MiniJson.bool(cfg, "enable", true);
 
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             zte.loadView("parentCtrl");
             List<String[]> fields = kvList(
                     "IF_ACTION", "Apply", "Enable", en ? "1" : "0", "_InstID", instId.isEmpty() ? "-1" : instId,
@@ -1077,7 +1129,7 @@ public final class RouterService {
     }
 
     public Map<String, Object> deleteParentalRule(String id) throws Exception {
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             zte.loadView("parentCtrl");
             String resp = zte.postData("firewall_parentctrl_lua.lua", kvList("IF_ACTION", "Delete", "_InstID", id));
             if (!"SUCC".equals(ZteClient.parseXmlTag(resp, "IF_ERRORSTR"))) throw new IllegalStateException("No se pudo eliminar regla.");
@@ -1086,7 +1138,7 @@ public final class RouterService {
     }
 
     public Map<String, Object> toggleParentalRule(String id, boolean enable) throws Exception {
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             zte.loadView("parentCtrl");
             String resp = zte.postData("firewall_parentctrl_lua.lua", kvList("IF_ACTION", "Apply", "Enable", enable ? "1" : "0", "_InstID", id));
             if (!"SUCC".equals(ZteClient.parseXmlTag(resp, "IF_ERRORSTR"))) throw new IllegalStateException("No se pudo cambiar estado.");
@@ -1103,7 +1155,7 @@ public final class RouterService {
         String channel = MiniJson.str(cfg, "channel", "Auto");
         String bandwidth = MiniJson.str(cfg, "bandwidth", "");
 
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             zte.loadView("wlanBasic");
             Map<String, String> cur = null;
             for (Map<String, String> h : ZteClient.parseXmlInstances(zte.getData("wlan_wlanbasicadconf_lua.lua"), "OBJ_WLANSETTING_ID")) {
@@ -1142,7 +1194,7 @@ public final class RouterService {
 
     public Map<String, Object> toggleGuestWifi(boolean enable) throws Exception {
         String val = enable ? "1" : "0";
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             zte.loadView("wlanBasic");
             String r24 = zte.postData("wlan_wlansssidconf_lua.lua", kvList("IF_ACTION", "Apply", "Enable", val, "_InstID", "DEV.WIFI.AP2"));
             if (!"SUCC".equals(ZteClient.parseXmlTag(r24, "IF_ERRORSTR"))) throw new IllegalStateException("Error cambiando Invitados 2.4 GHz");
@@ -1179,7 +1231,7 @@ public final class RouterService {
         String enVal = MiniJson.bool(cfg, "enable", true) ? "1" : "0";
         String vapIso = MiniJson.bool(cfg, "vapIsolation", true) ? "1" : "0";
 
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             String[][] targets = {{"DEV.WIFI.AP2", "DEV.WIFI.AP2.PSK1", "1"}, {"DEV.WIFI.AP6", "DEV.WIFI.AP6.PSK1", "0"}};
             for (String[] t : targets) {
                 zte.loadView("wlanBasic");
@@ -1197,7 +1249,7 @@ public final class RouterService {
                     String k = ZteClient.randomDigits(16);
                     String iv = ZteClient.randomDigits(16);
                     fields.add(new String[]{"KeyPassphrase", ZteClient.encodeParaValue(passphrase, k, iv)});
-                    fields.add(new String[]{"encode", ZteClient.asyEncode(k + "+" + iv)});
+                    fields.add(new String[]{"encode", zte.asyEncode(k + "+" + iv)});
                 }
                 String resp = zte.postData("wlan_wlansssidconf_lua.lua", fields);
                 String err = ZteClient.parseXmlTag(resp, "IF_ERRORSTR");
@@ -1212,7 +1264,7 @@ public final class RouterService {
 
     // ---- 7. GPON Fiber, WAN & System Health + Reboot ----
     public Map<String, Object> getHealth() throws Exception {
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             zte.loadView("ponopticalinfo");
             String optXml = zte.getData("optical_info_lua.lua");
             Map<String, String> opt = firstOrEmpty(ZteClient.parseXmlInstances(optXml, "OBJ_PON_OPTICALPARA_ID"));
@@ -1293,7 +1345,7 @@ public final class RouterService {
     }
 
     public Map<String, Object> rebootRouter() throws Exception {
-        return withRouter(requirePassword(false), (zte) -> {
+        return withRouter(requireProfile(false), (zte) -> {
             zte.loadView("rebootAndReset");
             String resp = zte.postData("devmgr_restartmgr_lua.lua", kvList("IF_ACTION", "Restart"));
             String err = ZteClient.parseXmlTag(resp, "IF_ERRORSTR");

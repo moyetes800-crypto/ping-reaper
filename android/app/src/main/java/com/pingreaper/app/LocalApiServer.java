@@ -143,8 +143,11 @@ public final class LocalApiServer {
                     return;
                 }
                 if ("POST".equals(method) && "/api/password".equals(path)) {
-                    sendJson(out, 200, service.savePassword(
+                    sendJson(out, 200, service.saveProfile(
+                            MiniJson.str(body, "host", ""),
+                            MiniJson.str(body, "user", ""),
                             MiniJson.str(body, "password", ""),
+                            MiniJson.str(body, "protocol", "auto"),
                             MiniJson.bool(body, "remember", true),
                             MiniJson.bool(body, "clearSaved", false)
                     ));

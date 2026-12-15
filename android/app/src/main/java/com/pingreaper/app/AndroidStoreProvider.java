@@ -1,6 +1,7 @@
 package com.pingreaper.app;
 
 import android.content.Context;
+import android.net.DhcpInfo;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.security.keystore.KeyGenParameterSpec;
@@ -119,6 +120,21 @@ public final class AndroidStoreProvider implements StoreProvider {
             }
             if (ssid.isEmpty() || "<unknown ssid>".equalsIgnoreCase(ssid)) return null;
             return ssid;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public String getDefaultGateway() {
+        try {
+            WifiManager wm = (WifiManager) appCtx.getSystemService(Context.WIFI_SERVICE);
+            if (wm == null) return null;
+            DhcpInfo dhcp = wm.getDhcpInfo();
+            if (dhcp == null || dhcp.gateway == 0) return null;
+            int g = dhcp.gateway;
+            return (g & 0xff) + "." + ((g >> 8) & 0xff) + "." + ((g >> 16) & 0xff) + "." + ((g >> 24) & 0xff);
         } catch (Exception e) {
             return null;
         }

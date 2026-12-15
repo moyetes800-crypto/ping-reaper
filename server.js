@@ -38,9 +38,9 @@ const DEFAULT_GUEST_POLICY = {
 const INDEX_FILE = path.join(APP_DIR, 'index.html');
 const ICON_FILE = path.join(APP_DIR, 'app_icon.png');
 
-const ROUTER_HOST = process.env.ZTE_HOST || '192.168.1.254';
-const ROUTER_USER = process.env.ZTE_USER || 'TELMEX';
-const ROUTER_PUBKEY =
+const DEFAULT_HOST = process.env.ZTE_HOST || '192.168.1.254';
+const DEFAULT_USER = process.env.ZTE_USER || 'TELMEX';
+const DEFAULT_PUBKEY =
   '-----BEGIN PUBLIC KEY-----\n' +
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAodPTerkUVCYmv28SOfRV\n' +
   '7UKHVujx/HjCUTAWy9l0L5H0JV0LfDudTdMNPEKloZsNam3YrtEnq6jqMLJV4ASb\n' +
@@ -52,9 +52,10 @@ const ROUTER_PUBKEY =
   '-----END PUBLIC KEY-----';
 
 const APP_TOKEN = crypto.randomBytes(24).toString('hex');
-let forcedCliPassword = '';
-const sessionPasswords = {};
+let forcedCliProfile = null;
+const sessionProfiles = {};
 let ssidCache = { value: '__ETHERNET__', ts: 0 };
+let gwCache = { value: DEFAULT_HOST, ts: 0 };
 
 // Active timed blocks: mac -> { expiresAt, timeoutId, label }
 const activeTimers = new Map();
@@ -77,7 +78,7 @@ function getLocalMacs() {
 }
 const LOCAL_MACS = getLocalMacs();
 
-// ---- Current Wi-Fi SSID detection (Windows netsh) ----
+// ---- Current Wi-Fi SSID & Default Gateway detection (Windows) ----
 function getCurrentSsid(forceRefresh = false) {
   const now = Date.now();
   if (!forceRefresh && now - ssidCache.ts < 2500) return ssidCache.value;
@@ -96,6 +97,36 @@ function getCurrentSsid(forceRefresh = false) {
   } catch {}
   ssidCache = { value: ssid, ts: now };
   return ssid;
+}
+
+function detectDefaultGateway(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && now - gwCache.ts < 5000) return gwCache.value;
+  let gw = DEFAULT_HOST;
+  try {
+    const out = execFileSync('route', ['PRINT', '0.0.0.0'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 3000,
+    });
+    const m = out.match(/^\s*0\.0\.0\.0\s+0\.0\.0\.0\s+(\d{1,3}(?:\.\d{1,3}){3})\b/m);
+    if (m && m[1] && m[1] !== '0.0.0.0') gw = m[1];
+  } catch {}
+  gwCache = { value: gw, ts: now };
+  return gw;
+}
+
+function normalizeProfile(entry, fallbackHost = null) {
+  const gw = fallbackHost || detectDefaultGateway();
+  if (!entry) return { host: gw, user: DEFAULT_USER, password: '', protocol: 'auto' };
+  if (typeof entry === 'string') {
+    return { host: DEFAULT_HOST, user: DEFAULT_USER, password: entry, protocol: 'auto' };
+  }
+  const host = String(entry.host || gw || DEFAULT_HOST).trim();
+  const user = String(entry.user || DEFAULT_USER).trim() || DEFAULT_USER;
+  const password = String(entry.password || '');
+  const protocol = ['https', 'http', 'auto'].includes(entry.protocol) ? entry.protocol : 'auto';
+  return { host, user, password, protocol };
 }
 
 // ---- DPAPI encrypted multi-network credential vault ----
@@ -167,27 +198,28 @@ credVault = loadVault();
   if (Object.keys(credVault).length === 0 && fs.existsSync(CRED_FILE)) {
     const legacy = loadEncryptedPassword(CRED_FILE);
     if (legacy) {
-      credVault[initialSsid] = legacy;
+      credVault[initialSsid] = { host: detectDefaultGateway(true), user: DEFAULT_USER, password: legacy, protocol: 'auto' };
       try { saveVault(credVault); } catch {}
     }
   }
 }
 
-function getActiveCred(forceSsidRefresh = false) {
-  const ssid = getCurrentSsid(forceSsidRefresh);
-  if (forcedCliPassword) return { ssid, password: forcedCliPassword };
-  if (sessionPasswords[ssid]) return { ssid, password: sessionPasswords[ssid] };
-  if (credVault[ssid]) return { ssid, password: credVault[ssid] };
-  return { ssid, password: '' };
+function getActiveProfile(forceRefresh = false) {
+  const ssid = getCurrentSsid(forceRefresh);
+  const detectedGw = detectDefaultGateway(forceRefresh);
+  if (forcedCliProfile) return { ssid, detectedGw, ...normalizeProfile(forcedCliProfile, detectedGw) };
+  if (sessionProfiles[ssid]) return { ssid, detectedGw, ...normalizeProfile(sessionProfiles[ssid], detectedGw) };
+  if (credVault[ssid]) return { ssid, detectedGw, ...normalizeProfile(credVault[ssid], detectedGw) };
+  return { ssid, detectedGw, host: detectedGw, user: DEFAULT_USER, password: '', protocol: 'auto' };
 }
 
-function requireActivePassword(forceSsidRefresh = false) {
-  const { ssid, password } = getActiveCred(forceSsidRefresh);
-  if (!password) {
-    const label = ssid === '__ETHERNET__' ? 'esta red (Ethernet)' : `la red "${ssid}"`;
-    throw new Error(`No hay contraseña guardada para ${label}. Ingresa la clave del router.`);
+function requireActiveProfile(forceRefresh = false) {
+  const prof = getActiveProfile(forceRefresh);
+  if (!prof.password) {
+    const label = prof.ssid === '__ETHERNET__' ? 'esta red (Ethernet)' : `la red "${prof.ssid}"`;
+    throw new Error(`No hay contraseña guardada para ${label}. Ingresa los datos del router.`);
   }
-  return password;
+  return prof;
 }
 
 // ---- Local JSON persistence (Aliases & Trusted MACs) ----
@@ -244,10 +276,16 @@ function saveGuestPolicy(cfg) {
 function sha256Hex(str) {
   return crypto.createHash('sha256').update(str, 'utf8').digest('hex');
 }
-function asyEncode(str) {
+function asyEncodeWithKey(str, pubKeyPem = DEFAULT_PUBKEY) {
   return crypto
-    .publicEncrypt({ key: ROUTER_PUBKEY, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.from(str, 'utf8'))
+    .publicEncrypt({ key: pubKeyPem || DEFAULT_PUBKEY, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.from(str, 'utf8'))
     .toString('base64');
+}
+function extractRsaPubKey(html) {
+  const m = String(html || '').match(/-----BEGIN PUBLIC KEY-----[\\r\\n\sA-Za-z0-9+/=]+-----END PUBLIC KEY-----/);
+  if (!m) return null;
+  const pem = m[0].replace(/\\n/g, '\n').replace(/\\r/g, '').trim();
+  return pem.includes('\n') ? pem : null;
 }
 function randomDigits(len) {
   let out = '';
@@ -303,10 +341,21 @@ function parseXmlInstances(xml, objName) {
 }
 
 class ZteClient {
-  constructor() {
+  constructor(profile = {}) {
+    const p = normalizeProfile(profile);
+    this.host = p.host;
+    this.user = p.user;
+    this.protocolPref = p.protocol;
+    this.useHttps = p.protocol !== 'http';
+    this.pubKey = DEFAULT_PUBKEY;
+    this.integCheck = true;
     this.cookies = new Map();
     this.token = '';
-    this.agent = new https.Agent({ rejectUnauthorized: false, keepAlive: false });
+    this.httpsAgent = new https.Agent({ rejectUnauthorized: false, keepAlive: false });
+    this.httpAgent = new http.Agent({ keepAlive: false });
+  }
+  asyEncode(str) {
+    return asyEncodeWithKey(str, this.pubKey);
   }
   getCookieHeader() {
     return Array.from(this.cookies.entries())
@@ -331,14 +380,15 @@ class ZteClient {
         headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
         headers['Content-Length'] = Buffer.byteLength(bodyStr, 'utf8');
       }
-      const req = https.request(
+      const mod = this.useHttps ? https : http;
+      const req = mod.request(
         {
-          hostname: ROUTER_HOST,
-          port: 443,
+          hostname: this.host,
+          port: this.useHttps ? 443 : 80,
           path: urlPath,
           method,
           headers,
-          agent: this.agent,
+          agent: this.useHttps ? this.httpsAgent : this.httpAgent,
           timeout: 12000,
         },
         (res) => {
@@ -348,28 +398,45 @@ class ZteClient {
           res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
         }
       );
-      req.on('timeout', () => req.destroy(new Error('Tiempo de espera agotado al conectar con 192.168.1.254')));
+      req.on('timeout', () => req.destroy(new Error(`Tiempo de espera agotado al conectar con ${this.host}`)));
       req.on('error', reject);
       if (bodyStr !== null) req.write(bodyStr, 'utf8');
       req.end();
     });
   }
   async login(password) {
-    if (!password) throw new Error('Ingresa la contraseña del router (TELMEX).');
-    await this.request('GET', '/');
+    if (!password) throw new Error(`Ingresa la contraseña del router (${this.user}@${this.host}).`);
+    let rInit;
+    try {
+      rInit = await this.request('GET', '/');
+    } catch (e) {
+      if (this.protocolPref === 'auto' && this.useHttps) {
+        this.useHttps = false;
+        this.cookies.clear();
+        rInit = await this.request('GET', '/');
+      } else {
+        throw e;
+      }
+    }
+    const initKey = extractRsaPubKey(rInit.body);
+    if (initKey) this.pubKey = initKey;
+
     const r1 = await this.request('GET', '/?_type=loginData&_tag=login_entry');
     const j1 = JSON.parse(r1.body);
     const r2 = await this.request('GET', '/?_type=loginData&_tag=login_token');
     const mTok = r2.body.match(/<ajax_response_xml_root>([^<]*)<\/ajax_response_xml_root>/);
     const loginToken = mTok ? mTok[1] : '';
     const hash = sha256Hex(password + loginToken);
-    const postBody = `action=login&Username=${encodeURIComponent(ROUTER_USER)}&Password=${encodeURIComponent(hash)}&_sessionTOKEN=${encodeURIComponent(j1.sess_token)}`;
+    const postBody = `action=login&Username=${encodeURIComponent(this.user)}&Password=${encodeURIComponent(hash)}&_sessionTOKEN=${encodeURIComponent(j1.sess_token)}`;
     const r3 = await this.request('POST', '/?_type=loginData&_tag=login_entry', postBody);
     const j3 = JSON.parse(r3.body);
     if (!j3.login_need_refresh) {
-      throw new Error(j3.loginErrMsg || 'Contraseña incorrecta o sesión ocupada en el router.');
+      throw new Error(j3.loginErrMsg || `Usuario (${this.user}) o contraseña incorrectos en ${this.host}.`);
     }
     const rHome = await this.request('GET', '/');
+    const homeKey = extractRsaPubKey(rHome.body);
+    if (homeKey) this.pubKey = homeKey;
+    if (/IntegCheck\s*[:=]\s*false/i.test(rHome.body)) this.integCheck = false;
     this.token = extractToken(rHome.body) || j3.sess_token || '';
   }
   async logout() {
@@ -392,17 +459,18 @@ class ZteClient {
     const pairs = fieldsArr.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`);
     pairs.push(`_sessionTOKEN=${encodeURIComponent(this.token)}`);
     const body = pairs.join('&');
-    const check = asyEncode(sha256Hex(body));
-    const r = await this.request('POST', `/?_type=menuData&_tag=${dataTag}`, body, { Check: check });
+    const hdrs = this.integCheck ? { Check: this.asyEncode(sha256Hex(body)) } : {};
+    const r = await this.request('POST', `/?_type=menuData&_tag=${dataTag}`, body, hdrs);
     return r.body;
   }
 }
 
 let routerQueue = Promise.resolve();
-function withRouter(password, fn) {
+function withRouter(profileOrPwd, fn) {
+  const prof = normalizeProfile(profileOrPwd);
   const task = routerQueue.then(async () => {
-    const zte = new ZteClient();
-    await zte.login(password);
+    const zte = new ZteClient(prof);
+    await zte.login(prof.password);
     try {
       return await fn(zte);
     } finally {
@@ -828,6 +896,8 @@ async function getSnapshot(password) {
       trusted,
       localMacs: LOCAL_MACS,
       currentSsid: getCurrentSsid(),
+      routerHost: zte.host,
+      routerUser: zte.user,
       savedNetworks: Object.keys(credVault),
       timestamp: new Date().toLocaleTimeString('es-MX', { hour12: false }),
     };
@@ -1300,7 +1370,7 @@ async function saveGuestConfig(password, cfg) {
         const k = randomDigits(16);
         const iv = randomDigits(16);
         fields.push(['KeyPassphrase', encodeParaValue(passphrase, k, iv)]);
-        fields.push(['encode', asyEncode(`${k}+${iv}`)]);
+        fields.push(['encode', zte.asyEncode(`${k}+${iv}`)]);
       }
       const resp = await zte.postData('wlan_wlansssidconf_lua.lua', fields);
       const err = parseXmlTag(resp, 'IF_ERRORSTR');
@@ -1383,6 +1453,8 @@ async function getHealth(password) {
         uptimeSec: parseInt(wan.UpTime, 10) || 0,
       },
       currentSsid: getCurrentSsid(),
+      routerHost: zte.host,
+      routerUser: zte.user,
       savedNetworks: Object.keys(credVault),
       timestamp: new Date().toLocaleTimeString('es-MX', { hour12: false }),
     };
@@ -1446,14 +1518,17 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === 'GET' && url.pathname === '/api/init') {
-        const active = getActiveCred(true);
+        const active = getActiveProfile(true);
         sendJson(res, 200, {
           hasSavedPassword: Boolean(active.password),
           currentSsid: active.ssid,
           savedNetworks: Object.keys(credVault),
           localMacs: LOCAL_MACS,
           aliases: loadAliases(),
-          routerHost: ROUTER_HOST,
+          routerHost: active.host,
+          routerUser: active.user,
+          routerProtocol: active.protocol,
+          detectedGateway: active.detectedGw,
         });
         return;
       }
@@ -1461,11 +1536,16 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && url.pathname === '/api/password') {
         const body = await readJsonBody(req);
         const ssid = String(body.ssid || getCurrentSsid(true)).trim() || '__ETHERNET__';
+        const host = String(body.host || detectDefaultGateway(true) || DEFAULT_HOST).trim();
+        const user = String(body.user || DEFAULT_USER).trim() || DEFAULT_USER;
         const pwd = String(body.password || '');
-        if (pwd) sessionPasswords[ssid] = pwd;
-        else delete sessionPasswords[ssid];
+        const protocol = ['https', 'http', 'auto'].includes(body.protocol) ? body.protocol : 'auto';
+        if (!/^[a-zA-Z0-9.\-:]+$/.test(host)) throw new Error('IP o host del router inválido.');
+        const profile = { host, user, password: pwd, protocol };
+        if (pwd) sessionProfiles[ssid] = profile;
+        else delete sessionProfiles[ssid];
         if (body.remember && pwd) {
-          credVault[ssid] = pwd;
+          credVault[ssid] = profile;
           saveVault(credVault);
         } else if (body.clearSaved) {
           delete credVault[ssid];
@@ -1474,6 +1554,8 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, {
           ok: true,
           ssid,
+          routerHost: host,
+          routerUser: user,
           hasSavedPassword: Boolean(pwd),
           savedNetworks: Object.keys(credVault),
         });
@@ -1481,49 +1563,49 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === 'GET' && url.pathname === '/api/snapshot') {
-        sendJson(res, 200, await getSnapshot(requireActivePassword(true)));
+        sendJson(res, 200, await getSnapshot(requireActiveProfile(true)));
         return;
       }
 
       if (req.method === 'GET' && url.pathname === '/api/health') {
-        sendJson(res, 200, await getHealth(requireActivePassword()));
+        sendJson(res, 200, await getHealth(requireActiveProfile()));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/block') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await blockMac(requireActivePassword(), body.mac, body.label, body.durationMinutes));
+        sendJson(res, 200, await blockMac(requireActiveProfile(), body.mac, body.label, body.durationMinutes));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/unblock') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await unblockMac(requireActivePassword(), body.mac, false));
+        sendJson(res, 200, await unblockMac(requireActiveProfile(), body.mac, false));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/unblock-all') {
-        sendJson(res, 200, await unblockMac(requireActivePassword(), '', true));
+        sendJson(res, 200, await unblockMac(requireActiveProfile(), '', true));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/antigame') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await toggleAntiGameIp(requireActivePassword(), body));
+        sendJson(res, 200, await toggleAntiGameIp(requireActiveProfile(), body));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/ipfilter/delete') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await deleteIpFilterRule(requireActivePassword(), body.id));
+        sendJson(res, 200, await deleteIpFilterRule(requireActiveProfile(), body.id));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/wifi/guest-policy') {
         const body = await readJsonBody(req);
         const policy = saveGuestPolicy(body);
-        const active = getActiveCred();
-        const snap = active.password ? await getSnapshot(active.password) : null;
+        const active = getActiveProfile();
+        const snap = active.password ? await getSnapshot(active) : null;
         sendJson(res, 200, {
           ok: true,
           guestPolicy: policy,
@@ -1537,48 +1619,48 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'POST' && url.pathname === '/api/parental/save') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await saveParentalRule(requireActivePassword(), body));
+        sendJson(res, 200, await saveParentalRule(requireActiveProfile(), body));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/parental/delete') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await deleteParentalRule(requireActivePassword(), body.id));
+        sendJson(res, 200, await deleteParentalRule(requireActiveProfile(), body.id));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/parental/toggle') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await toggleParentalRule(requireActivePassword(), body.id, body.enable));
+        sendJson(res, 200, await toggleParentalRule(requireActiveProfile(), body.id, body.enable));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/wifi/radio') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await updateRadio(requireActivePassword(), body));
+        sendJson(res, 200, await updateRadio(requireActiveProfile(), body));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/wifi/guest') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await toggleGuestWifi(requireActivePassword(), body.enable));
+        sendJson(res, 200, await toggleGuestWifi(requireActiveProfile(), body.enable));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/wifi/guest-config') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await saveGuestConfig(requireActivePassword(), body));
+        sendJson(res, 200, await saveGuestConfig(requireActiveProfile(), body));
         return;
       }
 
       if (req.method === 'GET' && url.pathname === '/api/wifi/wpa-hint') {
         // Returns the active network's saved router password only on explicit user click inside authenticated local app for QR generation
-        sendJson(res, 200, { password: getActiveCred().password });
+        sendJson(res, 200, { password: getActiveProfile().password });
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/reboot') {
-        sendJson(res, 200, await rebootRouter(requireActivePassword()));
+        sendJson(res, 200, await rebootRouter(requireActiveProfile()));
         return;
       }
 
@@ -1635,19 +1717,19 @@ if (process.argv.includes('--self-test')) {
     try {
       const argIdx = process.argv.indexOf('--cred');
       if (argIdx > -1 && process.argv[argIdx + 1]) {
-        forcedCliPassword = loadEncryptedPassword(process.argv[argIdx + 1]);
+        forcedCliProfile = { host: detectDefaultGateway(true), user: DEFAULT_USER, password: loadEncryptedPassword(process.argv[argIdx + 1]), protocol: 'auto' };
       }
-      const testPwd = getActiveCred(true).password;
-      if (!testPwd) throw new Error('No hay clave cargada para self-test.');
+      const testProf = getActiveProfile(true);
+      if (!testProf.password) throw new Error('No hay clave cargada para self-test.');
 
-      const s0 = await getSnapshot(testPwd);
-      console.log(`1) Snapshot OK: ssid=${s0.currentSsid}, clients=${s0.clients.length}, radios=${s0.radios.length}, guestEnabled=${s0.ssids['DEV.WIFI.AP2']?.enable}`);
+      const s0 = await getSnapshot(testProf);
+      console.log(`1) Snapshot OK: ssid=${s0.currentSsid}, host=${s0.routerHost}, user=${s0.routerUser}, clients=${s0.clients.length}, radios=${s0.radios.length}, guestEnabled=${s0.ssids['DEV.WIFI.AP2']?.enable}`);
 
-      const h = await getHealth(testPwd);
+      const h = await getHealth(testProf);
       console.log(`2) Health OK: PON Rx=${h.pon.rxPower}dBm Temp=${h.pon.tempC}C CPU=${h.system.cpuAvg}% RAM=${h.system.memUsage}% WAN4=${h.wan.status4} WAN6=${h.wan.status6}`);
 
       // Test dummy Parental URL BlackList + schedule
-      const pcRes = await saveParentalRule(testPwd, {
+      const pcRes = await saveParentalRule(testProf, {
         mac: 'AA:BB:CC:DD:EE:FF',
         name: 'TestURL_V4',
         filterMode: 'BlackList',
@@ -1660,33 +1742,33 @@ if (process.argv.includes('--self-test')) {
       });
       console.log(`3) Parental URL/Schedule OK: ${pcRes.summary}`);
 
-      const s1 = await getSnapshot(testPwd);
+      const s1 = await getSnapshot(testProf);
       const created = s1.parentalRules.find((r) => r.mac === 'AA:BB:CC:DD:EE:FF');
       if (!created) throw new Error('No se encontró la regla dummy recién creada!');
       console.log(`4) Verified rule: id=${created.id} mode=${created.filterMode} week=${created.week} urls=${created.urls.join(',')}`);
 
-      await deleteParentalRule(testPwd, created.id);
+      await deleteParentalRule(testProf, created.id);
 
       // Test dummy IPFilter Anti-Games UDP 1024-65535 on unused IP 192.168.1.249
-      const agOn = await toggleAntiGameIp(testPwd, {
+      const agOn = await toggleAntiGameIp(testProf, {
         ip: '192.168.1.249',
         mac: 'AA:BB:CC:DD:EE:FF',
         label: 'TestGuest',
         enable: true,
       });
       console.log(`5) Anti-Games IPFilter ON OK: ${agOn.summary}`);
-      const sAg = await getSnapshot(testPwd);
+      const sAg = await getSnapshot(testProf);
       const agRule = sAg.ipfRules.find((r) => r.sourceIp === '192.168.1.249');
       if (!agRule) throw new Error('No se encontró la regla dummy IPFilter Anti-Juegos!');
       console.log(`6) Verified IPFilter rule: id=${agRule.id} name=${agRule.name} proto=${agRule.protocol} dst=${agRule.minDstPort}-${agRule.maxDstPort}`);
-      await toggleAntiGameIp(testPwd, {
+      await toggleAntiGameIp(testProf, {
         ip: '192.168.1.249',
         mac: 'AA:BB:CC:DD:EE:FF',
         label: 'TestGuest',
         enable: false,
       });
 
-      const s2 = await getSnapshot(testPwd);
+      const s2 = await getSnapshot(testProf);
       console.log(`7) Deleted & clean: parentalRules=${s2.parentalRules.length}, fwRules=${s2.fwRules.length}, ipfRules=${s2.ipfRules.length}`);
       process.exit(0);
     } catch (e) {

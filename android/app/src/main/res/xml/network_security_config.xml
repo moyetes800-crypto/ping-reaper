@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-    </domain-config>
+    <!-- Permits local HTTP fallback for ZTE routers that do not serve HTTPS on port 443 and local 127.0.0.1 WebView bridge -->
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
