@@ -52,6 +52,9 @@ const DEFAULT_PUBKEY =
   '-----END PUBLIC KEY-----';
 
 const APP_TOKEN = crypto.randomBytes(24).toString('hex');
+const LAN_TOKEN = crypto.randomBytes(12).toString('hex');
+let lanServer = null;
+let lanPort = 0;
 let forcedCliProfile = null;
 const sessionProfiles = {};
 let ssidCache = { value: '__ETHERNET__', ts: 0 };
@@ -61,6 +64,67 @@ let gwCache = { value: DEFAULT_HOST, ts: 0 };
 const activeTimers = new Map();
 // Previous traffic counters per MAC for live speed calculation
 const trafficPrev = new Map();
+
+function getLocalLanIpv4() {
+  const ifaces = os.networkInterfaces();
+  let fallback = '';
+  for (const [name, list] of Object.entries(ifaces)) {
+    if (!list) continue;
+    for (const info of list) {
+      if (info.family === 'IPv4' && !info.internal && info.address) {
+        if (/wi-?fi|wlan|ethernet/i.test(name) && /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(info.address)) {
+          return info.address;
+        }
+        if (!fallback && /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(info.address)) {
+          fallback = info.address;
+        }
+      }
+    }
+  }
+  return fallback || '127.0.0.1';
+}
+
+function getLanShareStatus() {
+  const active = Boolean(lanServer && lanServer.listening);
+  const ip = getLocalLanIpv4();
+  return {
+    enabled: active,
+    ip,
+    port: active ? lanPort : 0,
+    url: active ? `http://${ip}:${lanPort}/?k=${LAN_TOKEN}` : '',
+  };
+}
+
+function toggleLanShare(enable) {
+  return new Promise((resolve, reject) => {
+    if (!enable) {
+      if (lanServer) {
+        try { lanServer.close(); } catch {}
+        lanServer = null;
+        lanPort = 0;
+      }
+      return resolve(getLanShareStatus());
+    }
+    if (lanServer && lanServer.listening) return resolve(getLanShareStatus());
+    const srv = http.createServer((req, res) => handleHttpRequest(req, res, true));
+    srv.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        srv.listen(0, '0.0.0.0', () => {
+          lanServer = srv;
+          lanPort = srv.address().port;
+          resolve(getLanShareStatus());
+        });
+      } else {
+        reject(err);
+      }
+    });
+    srv.listen(8787, '0.0.0.0', () => {
+      lanServer = srv;
+      lanPort = srv.address().port;
+      resolve(getLanShareStatus());
+    });
+  });
+}
 
 // ---- Local MAC detection (anti-self-block) ----
 function getLocalMacs() {
@@ -1492,14 +1556,46 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleHttpRequest(req, res, isLan = false) {
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
 
     if (req.method === 'GET' && url.pathname === '/') {
+      if (isLan) {
+        const k = url.searchParams.get('k') || '';
+        const ck = String(req.headers.cookie || '');
+        const hasCookie = ck.includes(`pr_lan=${LAN_TOKEN}`);
+        if (k !== LAN_TOKEN && !hasCookie) {
+          res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end('<html><body style="background:#0b1220;color:#e2e8f0;font-family:sans-serif;padding:40px;text-align:center;"><h2>ping-reaper</h2><p>Escanea el código QR desde la app de Windows para acceder desde iPhone/Safari.</p></body></html>');
+          return;
+        }
+        const html = fs.readFileSync(INDEX_FILE, 'utf8').replace('__APP_TOKEN__', APP_TOKEN);
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Set-Cookie': `pr_lan=${LAN_TOKEN}; Path=/; HttpOnly; SameSite=Lax`,
+        });
+        res.end(html);
+        return;
+      }
       const html = fs.readFileSync(INDEX_FILE, 'utf8').replace('__APP_TOKEN__', APP_TOKEN);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(html);
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/manifest.json') {
+      const manifest = {
+        name: 'ping-reaper',
+        short_name: 'ping-reaper',
+        start_url: isLan ? `/?k=${LAN_TOKEN}` : '/',
+        display: 'standalone',
+        background_color: '#0b1220',
+        theme_color: '#0b1220',
+        icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }],
+      };
+      sendJson(res, 200, manifest);
       return;
     }
 
@@ -1514,6 +1610,21 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) {
       if (req.headers['x-app-token'] !== APP_TOKEN) {
         sendJson(res, 403, { error: 'Token de sesión no válido.' });
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/lan-share') {
+        sendJson(res, 200, { ...getLanShareStatus(), isLanClient: isLan });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/lan-share') {
+        if (isLan) {
+          sendJson(res, 403, { error: 'Solo se puede activar o apagar el modo LAN desde la PC.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        sendJson(res, 200, await toggleLanShare(Boolean(body.enable)));
         return;
       }
 
@@ -1696,7 +1807,9 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     sendJson(res, 500, { error: err.message || String(err) });
   }
-});
+}
+
+const server = http.createServer((req, res) => handleHttpRequest(req, res, false));
 
 function findBrowser() {
   const candidates = [
@@ -1798,6 +1911,7 @@ if (process.argv.includes('--self-test')) {
     );
     child.on('exit', () => {
       for (const m of Array.from(activeTimers.keys())) clearTimerForMac(m);
+      if (lanServer) { try { lanServer.close(); } catch {} }
       server.close(() => process.exit(0));
       setTimeout(() => process.exit(0), 500);
     });

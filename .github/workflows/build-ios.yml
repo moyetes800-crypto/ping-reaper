@@ -1,0 +1,82 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Prepare 1024x1024 iOS AppIcon
+        run: |
+          mkdir -p ios/PingReaper/Assets.xcassets/AppIcon.appiconset
+          cp app_icon.png ios/PingReaper/Assets.xcassets/AppIcon.appiconset/app_icon.png
+          sips -z 1024 1024 ios/PingReaper/Assets.xcassets/AppIcon.appiconset/app_icon.png >/dev/null
+          mkdir -p ios/PingReaper/WebAssets
+          cp index.html ios/PingReaper/WebAssets/index.html
+          cp app_icon.png ios/PingReaper/WebAssets/app_icon.png
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: ios
+        run: |
+          set +e
+          xcodebuild \
+            -project PingReaper.xcodeproj \
+            -scheme PingReaper \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > xcodebuild.log 2>&1
+          RC=$?
+          tail -n 60 xcodebuild.log
+          if [ $RC -ne 0 ]; then
+            ERR=$(grep -E "error:|BUILD FAILED" xcodebuild.log | head -n 15 | tr '\n' ' ')
+            echo "::error::$ERR"
+          fi
+          exit $RC
+
+      - name: Package IPA (Payload/PingReaper.app)
+        run: |
+          mkdir -p ipa_stage/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/PingReaper.app ipa_stage/Payload/
+          (cd ipa_stage && zip -qr ../ping-reaper-ios.ipa Payload)
+          ls -lh ping-reaper-ios.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ping-reaper-ios-ipa
+          path: ping-reaper-ios.ipa
+
+      - name: Publish GitHub Release (ios-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view ios-latest >/dev/null 2>&1; then
+            gh release upload ios-latest ping-reaper-ios.ipa --clobber
+          else
+            gh release create ios-latest ping-reaper-ios.ipa \
+              --title "ping-reaper iOS (Latest IPA)" \
+              --notes "Native unsigned iOS IPA (Swift + WKWebView + Keychain multi-ZTE vault, iOS 15+). Install via AltStore, SideStore, Sideloadly, or TrollStore — no PC required once installed."
+          fi

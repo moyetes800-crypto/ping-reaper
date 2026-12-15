@@ -2,9 +2,14 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Control Wi-Fi v4.0 — ZTE ZXHN F670L1FXS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="ping-reaper" />
+<title>ping-reaper — Control Wi-Fi ZTE</title>
 <link rel="icon" type="image/png" href="/icon.png" />
+<link rel="apple-touch-icon" href="/icon.png" />
+<link rel="manifest" href="/manifest.json" />
 <style>
   :root {
     --bg: #070b14;
@@ -400,7 +405,7 @@
     .card-action .toggle-btn { margin-left: auto; }
   }
   @media (max-width: 640px) {
-    .app { padding: 10px 10px 12px 10px; gap: 9px; height: auto; min-height: 100vh; overflow: visible; }
+    .app { padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)) 10px; gap: 9px; height: auto; min-height: 100vh; overflow: visible; }
     html, body { overflow: auto; }
     .topbar { flex-direction: column; align-items: stretch; gap: 8px; }
     .top-actions { justify-content: space-between; }
@@ -812,6 +817,27 @@
           💡 <strong>¿Cómo funciona?</strong> Como el firmware de Telmex no permite crear rangos DHCP separados por Wi-Fi, esta app detecta en automático a cualquier equipo que entre a <strong>Invitados (SSID2)</strong> y le graba al instante las reglas en tu módem ZTE (las reglas siguen activas aunque después cierres la app). Si ese equipo regresa a tu red principal o apagas la red de invitados, las reglas se borran solas.
         </div>
       </div>
+
+      <!-- iOS / Safari LAN PWA Mode (Windows Desktop only) -->
+      <div class="panel" id="lanSharePanel" style="display:none;">
+        <h3>
+          <span>📱 Acceso desde iPhone / Safari (PWA en tu Wi-Fi)</span>
+          <span class="pill pill-off" id="lanShareBadge">Apagado</span>
+        </h3>
+        <p class="sub">Abre <strong>ping-reaper</strong> en Safari desde cualquier iPhone/iPad en tu misma red Wi-Fi sin instalar nada (toca <em>Compartir → Agregar a pantalla de inicio</em>).</p>
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <div class="qr-frame" id="lanQrBox" style="width:136px;height:136px;display:none;"></div>
+          <div style="flex:1;min-width:220px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+              <button class="btn btn-primary" id="btnToggleLanShare">Activar acceso para iPhone</button>
+              <span class="chip" id="lanShareUrlChip" data-copy="" style="display:none;font-size:11.5px;padding:5px 9px;"></span>
+            </div>
+            <p style="margin:0;font-size:11.5px;color:var(--text-muted);line-height:1.45;">
+              Usa un enlace privado con token aleatorio válido solo mientras esta app esté abierta en tu PC. Si el firewall de Windows pregunta, permite el acceso en <strong>Red privada</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ================= VIEW 4: FIBER, WAN, SYSTEM HEALTH & REBOOT ================= -->
@@ -1139,7 +1165,19 @@ function makeQrSvg(text) {
 }
 
 // ---- Helpers ----
+const IS_IOS_NATIVE = Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.iosApi);
+const IS_ANDROID_NATIVE = Boolean(window.AndroidBridge);
+
 async function api(method, path, body) {
+  if (IS_IOS_NATIVE) {
+    const res = await window.webkit.messageHandlers.iosApi.postMessage({
+      method,
+      path,
+      body: body === undefined ? null : body,
+    });
+    if (res && typeof res === 'object' && res.error) throw new Error(res.error);
+    return res;
+  }
   const opts = { method, headers: { 'X-App-Token': APP_TOKEN, 'Content-Type': 'application/json' } };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
@@ -1350,7 +1388,7 @@ function renderDevices() {
   container.innerHTML = filtered.map((d) => {
     const displayName = d.alias || d.host || 'Dispositivo sin nombre';
     const subHost = d.alias && d.host ? `<span class="dev-host-sub">(${esc(d.host)})</span>` : '';
-    const meLabel = window.AndroidBridge ? 'Este cel' : 'Esta PC';
+    const meLabel = IS_IOS_NATIVE ? 'Este iPhone' : IS_ANDROID_NATIVE ? 'Este cel' : 'Esta PC';
     const mePill = d.isThisPc ? `<span class="pill pill-me">${meLabel}</span>` : '';
     const guestPill = d.isGuest ? `<span class="pill pill-guest">👥 Invitados</span>` : '';
     const unkPill = !d.trusted ? `<span class="pill pill-warn">⚠️ Nuevo</span>` : '';
@@ -2095,6 +2133,43 @@ setInterval(() => {
   });
 }, 1000);
 
+// LAN / iOS PWA Share (Windows Desktop only)
+function renderLanShare(info) {
+  const panel = document.getElementById('lanSharePanel');
+  if (!panel || IS_IOS_NATIVE || IS_ANDROID_NATIVE || info.isLanClient) return;
+  panel.style.display = 'block';
+  const badge = document.getElementById('lanShareBadge');
+  const btn = document.getElementById('btnToggleLanShare');
+  const qr = document.getElementById('lanQrBox');
+  const chip = document.getElementById('lanShareUrlChip');
+  if (info.enabled && info.url) {
+    badge.textContent = `Activo · :${info.port}`; badge.className = 'pill pill-me';
+    btn.textContent = 'Apagar acceso iPhone'; btn.className = 'btn btn-danger-ghost'; btn.dataset.nextEn = '0';
+    qr.innerHTML = makeQrSvg(info.url); qr.style.display = 'grid';
+    chip.textContent = info.url; chip.dataset.copy = info.url; chip.style.display = 'inline-block';
+  } else {
+    badge.textContent = 'Apagado'; badge.className = 'pill pill-off';
+    btn.textContent = 'Activar acceso para iPhone'; btn.className = 'btn btn-primary'; btn.dataset.nextEn = '1';
+    qr.style.display = 'none'; chip.style.display = 'none';
+  }
+}
+document.getElementById('btnToggleLanShare').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const enable = btn.dataset.nextEn !== '0';
+  btn.disabled = true;
+  try {
+    const r = await api('POST', '/api/lan-share', { enable });
+    renderLanShare(r);
+    toast(enable ? 'Modo iPhone/Safari activado — escanea el QR' : 'Modo iPhone/Safari apagado', enable ? 'ok' : 'info');
+    logLine(enable ? `LAN PWA activo en ${r.url}` : 'LAN PWA apagado', 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+  finally { btn.disabled = false; }
+});
+document.getElementById('lanShareUrlChip').addEventListener('click', (e) => {
+  const u = e.currentTarget.dataset.copy;
+  if (u && navigator.clipboard) navigator.clipboard.writeText(u).then(() => toast('Enlace copiado', 'info'));
+});
+
 // Init
 (async () => {
   try {
@@ -2103,6 +2178,9 @@ setInterval(() => {
     state.routerHost = info.routerHost || info.detectedGateway || '192.168.1.254';
     state.routerUser = info.routerUser || 'TELMEX';
     state.savedNetworks = info.savedNetworks || [];
+    if (!IS_IOS_NATIVE && !IS_ANDROID_NATIVE) {
+      api('GET', '/api/lan-share').then(renderLanShare).catch(() => {});
+    }
     if (info.hasSavedPassword) {
       await refresh(false);
       startAuto();

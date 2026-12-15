@@ -106,6 +106,19 @@ node server.js
 
 ---
 
+## iOS Support (iPhone / iPad)
+
+Two options are included for iOS users:
+
+1. **Native iOS App (`.ipa`, standalone without PC):**
+   - Download **`ping-reaper-ios.ipa`** from the [Latest iOS Release](https://github.com/moyetes800-crypto/ping-reaper/releases/tag/ios-latest) (built automatically via GitHub Actions on `macos-latest` in pure Swift + Keychain).
+   - Install onto your iPhone/iPad using **AltStore**, **SideStore**, **Sideloadly**, or **TrollStore** (no paid Apple Developer account required).
+2. **Safari PWA Mode from Windows (zero sideloading, never expires):**
+   - In the Windows desktop app, open **Wi-Fi, Invitados y QR** and enable **Acceso desde iPhone / Safari (PWA en tu Wi-Fi)**.
+   - Scan the generated QR code from Safari on iPhone and tap **Share → Add to Home Screen** for a full-screen native-feeling app while your PC is running.
+
+---
+
 ## Security & Privacy
 
 - **Localhost-only API:** The embedded HTTP server binds strictly to `127.0.0.1` on an ephemeral port and authenticates every API request with a per-launch random `X-App-Token` header.
