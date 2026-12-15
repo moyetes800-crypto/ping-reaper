@@ -1,5 +1,6 @@
 # Local credentials & sensitive device data (NEVER commit!)
 cred.dpapi
+creds_vault.dpapi
 aliases.json
 trusted.json
 guest_policy.json

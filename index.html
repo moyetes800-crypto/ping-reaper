@@ -872,10 +872,14 @@
 <div class="modal-backdrop" id="pwdModal">
   <div class="modal">
     <h3>Acceso al router ZTE</h3>
-    <p>Ingresa la contraseña de administrador (usuario <strong>TELMEX</strong>). Se guarda cifrada con Windows DPAPI.</p>
-    <div class="field"><label>Contraseña</label><input type="password" id="inpPwd" placeholder="Clave WPA de la etiqueta del módem" /></div>
+    <p id="pwdModalDesc">Ingresa la contraseña de administrador (usuario <strong>TELMEX</strong>). Se guarda cifrada por red Wi-Fi con Windows DPAPI.</p>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.24);margin-bottom:10px;font-size:12px;">
+      <span>Red detectada: <strong id="pwdSsidLabel" style="color:var(--blue);">—</strong></span>
+      <span id="pwdVaultBadge" style="font-size:11px;color:var(--text-muted);">Bóveda DPAPI</span>
+    </div>
+    <div class="field"><label>Contraseña del router</label><input type="password" id="inpPwd" placeholder="Clave WPA de la etiqueta del módem" /></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);cursor:pointer;">
-      <input type="checkbox" id="inpRemember" checked style="accent-color:var(--blue);" /> Recordar clave cifrada
+      <input type="checkbox" id="inpRemember" checked style="accent-color:var(--blue);" /> Recordar clave cifrada solo para esta red
     </label>
     <div class="modal-actions">
       <button class="btn" data-close="pwdModal">Cancelar</button>
@@ -961,6 +965,8 @@ const state = {
   notifiedUnknowns: new Set(),
   gpLoaded: false,
   gpDirty: false,
+  currentSsid: '',
+  savedNetworks: [],
 };
 
 // ---- Pure ISO/IEC 18004 QR Code Generator (Byte mode, ECC-M, V1..6) ----
@@ -1256,8 +1262,11 @@ function renderDevices() {
 
   // Header radio pills
   if (state.snap) {
+    if (state.snap.currentSsid) state.currentSsid = state.snap.currentSsid;
+    if (Array.isArray(state.snap.savedNetworks)) state.savedNetworks = state.snap.savedNetworks;
     document.getElementById('lastSyncText').textContent = `Actualizado ${state.snap.timestamp}`;
-    const pills = ['<span>ZTE ZXHN F670L1FXS · 192.168.1.254</span>'];
+    const ssidLabel = state.currentSsid && state.currentSsid !== '__ETHERNET__' ? state.currentSsid : 'Ethernet';
+    const pills = [`<span>ZTE F670L · 192.168.1.254</span>`, `<span class="radio-pill" title="Red Wi-Fi actual (bóveda multi-red activa)">📶 ${esc(ssidLabel)}</span>`];
     for (const r of state.snap.radios || []) {
       const ch = r.channelInUsed || r.channel;
       const pwr = r.txPower === 'Maximum' ? 'MAX' : r.txPower;
@@ -1592,7 +1601,9 @@ async function refresh(silent = false) {
   } catch (err) {
     logLine(`Error: ${err.message}`, 'err');
     if (!silent) toast(err.message, 'err');
-    if (/contrase|clave|login/i.test(err.message)) openModal('pwdModal');
+    if (/contrase|clave|login|erróneo/i.test(err.message)) {
+      await openPwdModalForCurrentNet();
+    }
   } finally {
     state.loading = false;
     document.getElementById('refreshIcon').classList.remove('spin');
@@ -1651,12 +1662,29 @@ document.getElementById('btnRefresh').addEventListener('click', () => { refresh(
 document.getElementById('btnRefreshHealth').addEventListener('click', () => refreshHealth());
 document.getElementById('logToggle').addEventListener('click', () => document.getElementById('logDrawer').classList.toggle('open'));
 
-// Password modal
-document.getElementById('btnPwdModal').addEventListener('click', () => { document.getElementById('inpPwd').value = ''; openModal('pwdModal'); });
+// Password modal (multi-network DPAPI vault)
+async function openPwdModalForCurrentNet() {
+  try {
+    const info = await api('GET', '/api/init');
+    state.currentSsid = info.currentSsid || '__ETHERNET__';
+    state.savedNetworks = info.savedNetworks || [];
+  } catch {}
+  const ssidText = state.currentSsid === '__ETHERNET__' ? 'Ethernet / LAN' : (state.currentSsid || 'Red actual');
+  document.getElementById('pwdSsidLabel').textContent = ssidText;
+  document.getElementById('pwdVaultBadge').textContent = `${state.savedNetworks.length} red(es) guardada(s)`;
+  document.getElementById('inpPwd').value = '';
+  openModal('pwdModal');
+}
+document.getElementById('btnPwdModal').addEventListener('click', () => openPwdModalForCurrentNet());
 document.getElementById('btnPwdSave').addEventListener('click', async () => {
   const password = document.getElementById('inpPwd').value;
   if (!password) { toast('Escribe la contraseña', 'err'); return; }
-  await api('POST', '/api/password', { password, remember: document.getElementById('inpRemember').checked });
+  const r = await api('POST', '/api/password', {
+    password,
+    ssid: state.currentSsid || undefined,
+    remember: document.getElementById('inpRemember').checked,
+  });
+  state.savedNetworks = r.savedNetworks || state.savedNetworks;
   closeModal('pwdModal');
   await refresh(false);
 });
@@ -2004,12 +2032,14 @@ setInterval(() => {
 (async () => {
   try {
     const info = await api('GET', '/api/init');
+    state.currentSsid = info.currentSsid || '__ETHERNET__';
+    state.savedNetworks = info.savedNetworks || [];
     if (info.hasSavedPassword) {
       await refresh(false);
       startAuto();
     } else {
       document.getElementById('deviceList').innerHTML = `<div class="empty">Ingresa la clave de tu router ZTE para comenzar.</div>`;
-      openModal('pwdModal');
+      await openPwdModalForCurrentNet();
     }
   } catch (err) { toast(err.message, 'err'); }
 })();

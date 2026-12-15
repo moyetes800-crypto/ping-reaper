@@ -84,7 +84,7 @@ No `npm install` is required. The backend uses only built-in Node.js modules (`h
    ```
 2. Run **`Abrir_Control_WiFi.bat`** (or double-click **`launch.vbs`** to launch without a console window).
 3. On first launch, enter your router admin password (default username `TELMEX`, usually the WPA passphrase printed on the router label).
-4. The password is stored locally encrypted via **Windows DPAPI** (`cred.dpapi`, scoped to the current Windows user).
+4. The password is stored locally in a per-SSID encrypted **Windows DPAPI** vault (`creds_vault.dpapi`, scoped to the current Windows user), so switching between multiple Wi-Fi networks automatically selects the matching saved router password without overwriting others.
 
 ### Optional Environment Variables
 Override the default router gateway or username if needed:
@@ -99,9 +99,9 @@ node server.js
 ## Security & Privacy
 
 - **Localhost-only API:** The embedded HTTP server binds strictly to `127.0.0.1` on an ephemeral port and authenticates every API request with a per-launch random `X-App-Token` header.
-- **Encrypted credentials:** `cred.dpapi` uses `[Security.Cryptography.ProtectedData]` (`CurrentUser`). Passwords are never saved in plaintext.
+- **Per-SSID encrypted credentials:** `creds_vault.dpapi` uses `[Security.Cryptography.ProtectedData]` (`CurrentUser`) to store credentials keyed by Windows Wi-Fi SSID. Passwords are never saved in plaintext and switching networks never overwrites your home router credentials.
 - **Clean router sessions:** Authenticates with SHA-256 challenge hashing and RSA request integrity headers (`Check`), and logs out cleanly (`logout_entry`) after every operation to avoid locking the router's single admin session.
-- **Ignored local state:** `cred.dpapi`, `aliases.json`, `trusted.json`, `guest_policy.json`, and `.ui_profile/` are excluded via `.gitignore`.
+- **Ignored local state:** `cred.dpapi`, `creds_vault.dpapi`, `aliases.json`, `trusted.json`, `guest_policy.json`, and `.ui_profile/` are excluded via `.gitignore`.
 
 ---
 

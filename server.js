@@ -10,6 +10,7 @@ const { spawn, execFileSync } = require('child_process');
 
 const APP_DIR = __dirname;
 const CRED_FILE = path.join(APP_DIR, 'cred.dpapi');
+const VAULT_FILE = path.join(APP_DIR, 'creds_vault.dpapi');
 const ALIAS_FILE = path.join(APP_DIR, 'aliases.json');
 const TRUSTED_FILE = path.join(APP_DIR, 'trusted.json');
 const GUEST_POLICY_FILE = path.join(APP_DIR, 'guest_policy.json');
@@ -51,7 +52,9 @@ const ROUTER_PUBKEY =
   '-----END PUBLIC KEY-----';
 
 const APP_TOKEN = crypto.randomBytes(24).toString('hex');
-let cachedPassword = '';
+let forcedCliPassword = '';
+const sessionPasswords = {};
+let ssidCache = { value: '__ETHERNET__', ts: 0 };
 
 // Active timed blocks: mac -> { expiresAt, timeoutId, label }
 const activeTimers = new Map();
@@ -74,8 +77,29 @@ function getLocalMacs() {
 }
 const LOCAL_MACS = getLocalMacs();
 
-// ---- DPAPI encrypted password storage ----
-function loadEncryptedPassword(filePath = CRED_FILE) {
+// ---- Current Wi-Fi SSID detection (Windows netsh) ----
+function getCurrentSsid(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && now - ssidCache.ts < 2500) return ssidCache.value;
+  let ssid = '__ETHERNET__';
+  try {
+    const out = execFileSync('netsh', ['wlan', 'show', 'interfaces'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 3000,
+    });
+    const connected = /:\s*(connected|conectado)\b/i.test(out);
+    if (connected) {
+      const m = out.match(/^\s*SSID\s*:\s*(.+)$/m);
+      if (m && m[1].trim()) ssid = m[1].trim();
+    }
+  } catch {}
+  ssidCache = { value: ssid, ts: now };
+  return ssid;
+}
+
+// ---- DPAPI encrypted multi-network credential vault ----
+function dpapiUnprotectFile(filePath) {
   if (!fs.existsSync(filePath)) return '';
   try {
     const ps =
@@ -94,9 +118,9 @@ function loadEncryptedPassword(filePath = CRED_FILE) {
   }
 }
 
-function saveEncryptedPassword(plain) {
+function dpapiProtectFile(filePath, plain) {
   if (!plain) {
-    if (fs.existsSync(CRED_FILE)) fs.unlinkSync(CRED_FILE);
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     return;
   }
   const ps =
@@ -105,13 +129,66 @@ function saveEncryptedPassword(plain) {
     '$enc = [Security.Cryptography.ProtectedData]::Protect($bytes, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); ' +
     '[Convert]::ToBase64String($enc) | Out-File -LiteralPath $env:ZTE_CRED_FILE -Encoding ascii -Force';
   execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], {
-    env: { ...process.env, ZTE_CRED_FILE: CRED_FILE, ZTE_PLAIN_PWD: plain },
+    env: { ...process.env, ZTE_CRED_FILE: filePath, ZTE_PLAIN_PWD: plain },
     windowsHide: true,
     timeout: 6000,
   });
 }
 
-cachedPassword = loadEncryptedPassword();
+function loadEncryptedPassword(filePath = CRED_FILE) {
+  return dpapiUnprotectFile(filePath);
+}
+
+let credVault = {};
+function loadVault() {
+  const raw = dpapiUnprotectFile(VAULT_FILE);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    } catch {}
+  }
+  return {};
+}
+function saveVault(vaultObj) {
+  credVault = { ...vaultObj };
+  const keys = Object.keys(credVault).filter((k) => credVault[k]);
+  if (keys.length === 0) {
+    if (fs.existsSync(VAULT_FILE)) fs.unlinkSync(VAULT_FILE);
+    return;
+  }
+  dpapiProtectFile(VAULT_FILE, JSON.stringify(credVault));
+}
+
+// Initialize vault & seamlessly migrate legacy cred.dpapi for the current SSID
+credVault = loadVault();
+{
+  const initialSsid = getCurrentSsid(true);
+  if (Object.keys(credVault).length === 0 && fs.existsSync(CRED_FILE)) {
+    const legacy = loadEncryptedPassword(CRED_FILE);
+    if (legacy) {
+      credVault[initialSsid] = legacy;
+      try { saveVault(credVault); } catch {}
+    }
+  }
+}
+
+function getActiveCred(forceSsidRefresh = false) {
+  const ssid = getCurrentSsid(forceSsidRefresh);
+  if (forcedCliPassword) return { ssid, password: forcedCliPassword };
+  if (sessionPasswords[ssid]) return { ssid, password: sessionPasswords[ssid] };
+  if (credVault[ssid]) return { ssid, password: credVault[ssid] };
+  return { ssid, password: '' };
+}
+
+function requireActivePassword(forceSsidRefresh = false) {
+  const { ssid, password } = getActiveCred(forceSsidRefresh);
+  if (!password) {
+    const label = ssid === '__ETHERNET__' ? 'esta red (Ethernet)' : `la red "${ssid}"`;
+    throw new Error(`No hay contraseña guardada para ${label}. Ingresa la clave del router.`);
+  }
+  return password;
+}
 
 // ---- Local JSON persistence (Aliases & Trusted MACs) ----
 function loadJsonFile(file, fallback) {
@@ -750,6 +827,8 @@ async function getSnapshot(password) {
       aliases: loadAliases(),
       trusted,
       localMacs: LOCAL_MACS,
+      currentSsid: getCurrentSsid(),
+      savedNetworks: Object.keys(credVault),
       timestamp: new Date().toLocaleTimeString('es-MX', { hour12: false }),
     };
   });
@@ -853,7 +932,7 @@ async function blockMac(password, mac, label, durationMinutes = 0) {
     const timeoutId = setTimeout(async () => {
       activeTimers.delete(macUpper);
       try {
-        await unblockMac(cachedPassword, macUpper, false);
+        await unblockMac(password, macUpper, false);
       } catch {}
     }, mins * 60 * 1000);
     activeTimers.set(macUpper, { expiresAt, timeoutId, label: label || macUpper });
@@ -1303,6 +1382,8 @@ async function getHealth(password) {
         rxBytes: Number(wan.RxBytes) || 0,
         uptimeSec: parseInt(wan.UpTime, 10) || 0,
       },
+      currentSsid: getCurrentSsid(),
+      savedNetworks: Object.keys(credVault),
       timestamp: new Date().toLocaleTimeString('es-MX', { hour12: false }),
     };
   });
@@ -1365,8 +1446,11 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === 'GET' && url.pathname === '/api/init') {
+        const active = getActiveCred(true);
         sendJson(res, 200, {
-          hasSavedPassword: Boolean(cachedPassword),
+          hasSavedPassword: Boolean(active.password),
+          currentSsid: active.ssid,
+          savedNetworks: Object.keys(credVault),
           localMacs: LOCAL_MACS,
           aliases: loadAliases(),
           routerHost: ROUTER_HOST,
@@ -1376,56 +1460,70 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'POST' && url.pathname === '/api/password') {
         const body = await readJsonBody(req);
-        cachedPassword = String(body.password || '');
-        if (body.remember) saveEncryptedPassword(cachedPassword);
-        else if (body.clearSaved) saveEncryptedPassword('');
-        sendJson(res, 200, { ok: true, hasSavedPassword: Boolean(cachedPassword) });
+        const ssid = String(body.ssid || getCurrentSsid(true)).trim() || '__ETHERNET__';
+        const pwd = String(body.password || '');
+        if (pwd) sessionPasswords[ssid] = pwd;
+        else delete sessionPasswords[ssid];
+        if (body.remember && pwd) {
+          credVault[ssid] = pwd;
+          saveVault(credVault);
+        } else if (body.clearSaved) {
+          delete credVault[ssid];
+          saveVault(credVault);
+        }
+        sendJson(res, 200, {
+          ok: true,
+          ssid,
+          hasSavedPassword: Boolean(pwd),
+          savedNetworks: Object.keys(credVault),
+        });
         return;
       }
 
       if (req.method === 'GET' && url.pathname === '/api/snapshot') {
-        sendJson(res, 200, await getSnapshot(cachedPassword));
+        sendJson(res, 200, await getSnapshot(requireActivePassword(true)));
         return;
       }
 
       if (req.method === 'GET' && url.pathname === '/api/health') {
-        sendJson(res, 200, await getHealth(cachedPassword));
+        sendJson(res, 200, await getHealth(requireActivePassword()));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/block') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await blockMac(cachedPassword, body.mac, body.label, body.durationMinutes));
+        sendJson(res, 200, await blockMac(requireActivePassword(), body.mac, body.label, body.durationMinutes));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/unblock') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await unblockMac(cachedPassword, body.mac, false));
+        sendJson(res, 200, await unblockMac(requireActivePassword(), body.mac, false));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/unblock-all') {
-        sendJson(res, 200, await unblockMac(cachedPassword, '', true));
+        sendJson(res, 200, await unblockMac(requireActivePassword(), '', true));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/antigame') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await toggleAntiGameIp(cachedPassword, body));
+        sendJson(res, 200, await toggleAntiGameIp(requireActivePassword(), body));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/ipfilter/delete') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await deleteIpFilterRule(cachedPassword, body.id));
+        sendJson(res, 200, await deleteIpFilterRule(requireActivePassword(), body.id));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/wifi/guest-policy') {
         const body = await readJsonBody(req);
         const policy = saveGuestPolicy(body);
-        const snap = cachedPassword ? await getSnapshot(cachedPassword) : null;
+        const active = getActiveCred();
+        const snap = active.password ? await getSnapshot(active.password) : null;
         sendJson(res, 200, {
           ok: true,
           guestPolicy: policy,
@@ -1439,48 +1537,48 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'POST' && url.pathname === '/api/parental/save') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await saveParentalRule(cachedPassword, body));
+        sendJson(res, 200, await saveParentalRule(requireActivePassword(), body));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/parental/delete') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await deleteParentalRule(cachedPassword, body.id));
+        sendJson(res, 200, await deleteParentalRule(requireActivePassword(), body.id));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/parental/toggle') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await toggleParentalRule(cachedPassword, body.id, body.enable));
+        sendJson(res, 200, await toggleParentalRule(requireActivePassword(), body.id, body.enable));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/wifi/radio') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await updateRadio(cachedPassword, body));
+        sendJson(res, 200, await updateRadio(requireActivePassword(), body));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/wifi/guest') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await toggleGuestWifi(cachedPassword, body.enable));
+        sendJson(res, 200, await toggleGuestWifi(requireActivePassword(), body.enable));
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/wifi/guest-config') {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await saveGuestConfig(cachedPassword, body));
+        sendJson(res, 200, await saveGuestConfig(requireActivePassword(), body));
         return;
       }
 
       if (req.method === 'GET' && url.pathname === '/api/wifi/wpa-hint') {
-        // Returns the saved router password only on explicit user click inside authenticated local app for QR generation
-        sendJson(res, 200, { password: cachedPassword });
+        // Returns the active network's saved router password only on explicit user click inside authenticated local app for QR generation
+        sendJson(res, 200, { password: getActiveCred().password });
         return;
       }
 
       if (req.method === 'POST' && url.pathname === '/api/reboot') {
-        sendJson(res, 200, await rebootRouter(cachedPassword));
+        sendJson(res, 200, await rebootRouter(requireActivePassword()));
         return;
       }
 
@@ -1537,18 +1635,19 @@ if (process.argv.includes('--self-test')) {
     try {
       const argIdx = process.argv.indexOf('--cred');
       if (argIdx > -1 && process.argv[argIdx + 1]) {
-        cachedPassword = loadEncryptedPassword(process.argv[argIdx + 1]);
+        forcedCliPassword = loadEncryptedPassword(process.argv[argIdx + 1]);
       }
-      if (!cachedPassword) throw new Error('No hay clave cargada para self-test.');
+      const testPwd = getActiveCred(true).password;
+      if (!testPwd) throw new Error('No hay clave cargada para self-test.');
 
-      const s0 = await getSnapshot(cachedPassword);
-      console.log(`1) Snapshot OK: clients=${s0.clients.length}, radios=${s0.radios.length}, guestEnabled=${s0.ssids['DEV.WIFI.AP2']?.enable}`);
+      const s0 = await getSnapshot(testPwd);
+      console.log(`1) Snapshot OK: ssid=${s0.currentSsid}, clients=${s0.clients.length}, radios=${s0.radios.length}, guestEnabled=${s0.ssids['DEV.WIFI.AP2']?.enable}`);
 
-      const h = await getHealth(cachedPassword);
+      const h = await getHealth(testPwd);
       console.log(`2) Health OK: PON Rx=${h.pon.rxPower}dBm Temp=${h.pon.tempC}C CPU=${h.system.cpuAvg}% RAM=${h.system.memUsage}% WAN4=${h.wan.status4} WAN6=${h.wan.status6}`);
 
       // Test dummy Parental URL BlackList + schedule
-      const pcRes = await saveParentalRule(cachedPassword, {
+      const pcRes = await saveParentalRule(testPwd, {
         mac: 'AA:BB:CC:DD:EE:FF',
         name: 'TestURL_V4',
         filterMode: 'BlackList',
@@ -1561,33 +1660,33 @@ if (process.argv.includes('--self-test')) {
       });
       console.log(`3) Parental URL/Schedule OK: ${pcRes.summary}`);
 
-      const s1 = await getSnapshot(cachedPassword);
+      const s1 = await getSnapshot(testPwd);
       const created = s1.parentalRules.find((r) => r.mac === 'AA:BB:CC:DD:EE:FF');
       if (!created) throw new Error('No se encontró la regla dummy recién creada!');
       console.log(`4) Verified rule: id=${created.id} mode=${created.filterMode} week=${created.week} urls=${created.urls.join(',')}`);
 
-      await deleteParentalRule(cachedPassword, created.id);
+      await deleteParentalRule(testPwd, created.id);
 
       // Test dummy IPFilter Anti-Games UDP 1024-65535 on unused IP 192.168.1.249
-      const agOn = await toggleAntiGameIp(cachedPassword, {
+      const agOn = await toggleAntiGameIp(testPwd, {
         ip: '192.168.1.249',
         mac: 'AA:BB:CC:DD:EE:FF',
         label: 'TestGuest',
         enable: true,
       });
       console.log(`5) Anti-Games IPFilter ON OK: ${agOn.summary}`);
-      const sAg = await getSnapshot(cachedPassword);
+      const sAg = await getSnapshot(testPwd);
       const agRule = sAg.ipfRules.find((r) => r.sourceIp === '192.168.1.249');
       if (!agRule) throw new Error('No se encontró la regla dummy IPFilter Anti-Juegos!');
       console.log(`6) Verified IPFilter rule: id=${agRule.id} name=${agRule.name} proto=${agRule.protocol} dst=${agRule.minDstPort}-${agRule.maxDstPort}`);
-      await toggleAntiGameIp(cachedPassword, {
+      await toggleAntiGameIp(testPwd, {
         ip: '192.168.1.249',
         mac: 'AA:BB:CC:DD:EE:FF',
         label: 'TestGuest',
         enable: false,
       });
 
-      const s2 = await getSnapshot(cachedPassword);
+      const s2 = await getSnapshot(testPwd);
       console.log(`7) Deleted & clean: parentalRules=${s2.parentalRules.length}, fwRules=${s2.fwRules.length}, ipfRules=${s2.ipfRules.length}`);
       process.exit(0);
     } catch (e) {
