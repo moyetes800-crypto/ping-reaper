@@ -17,3 +17,10 @@ ControlWiFi_ZTE.ps1
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Android Gradle build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk

@@ -391,9 +391,35 @@
   .spin { animation: spin 0.8s linear infinite; }
 
   @media (max-width: 960px) {
-    .kpi-row, .grid-2, .grid-3 { grid-template-columns: 1fr; }
-    .card { grid-template-columns: 40px 1fr auto; }
-    .telemetry, .traffic-col { display: none; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .card { grid-template-columns: 40px 1fr; gap: 10px; padding: 12px; }
+    .telemetry { grid-column: 1 / -1; justify-content: space-between; padding-top: 4px; border-top: 1px solid rgba(148,163,184,0.1); }
+    .traffic-col { grid-column: 1 / -1; }
+    .card-action { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; padding-top: 4px; }
+    .card-action .toggle-btn { margin-left: auto; }
+  }
+  @media (max-width: 640px) {
+    .app { padding: 10px 10px 12px 10px; gap: 9px; height: auto; min-height: 100vh; overflow: visible; }
+    html, body { overflow: auto; }
+    .topbar { flex-direction: column; align-items: stretch; gap: 8px; }
+    .top-actions { justify-content: space-between; }
+    .brand-title { font-size: 16px; }
+    .brand-sub { flex-wrap: wrap; gap: 4px; }
+    .nav-bar { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; gap: 6px; }
+    .nav-tabs { flex-wrap: nowrap; }
+    .nav-tab { white-space: nowrap; padding: 7px 11px; font-size: 12px; }
+    #lastSyncText { display: none; }
+    .view-scroll { overflow: visible; padding-right: 0; }
+    .toolbar { flex-direction: column; align-items: stretch; }
+    .tabs { overflow-x: auto; width: 100%; }
+    .toolbar-right { width: 100%; }
+    .search-box { width: 100%; flex: 1; }
+    .form-grid { grid-template-columns: 1fr; }
+    .kv-list[style*="repeat(4"] { grid-template-columns: repeat(2, 1fr) !important; }
+    .qr-box { flex-direction: column; align-items: center; }
+    .rule-item { flex-direction: column; align-items: stretch; }
+    .toast-wrap { left: 12px; right: 12px; bottom: 12px; }
   }
 </style>
 </head>
@@ -1304,7 +1330,8 @@ function renderDevices() {
   container.innerHTML = filtered.map((d) => {
     const displayName = d.alias || d.host || 'Dispositivo sin nombre';
     const subHost = d.alias && d.host ? `<span class="dev-host-sub">(${esc(d.host)})</span>` : '';
-    const mePill = d.isThisPc ? `<span class="pill pill-me">Esta PC</span>` : '';
+    const meLabel = window.AndroidBridge ? 'Este cel' : 'Esta PC';
+    const mePill = d.isThisPc ? `<span class="pill pill-me">${meLabel}</span>` : '';
     const guestPill = d.isGuest ? `<span class="pill pill-guest">👥 Invitados</span>` : '';
     const unkPill = !d.trusted ? `<span class="pill pill-warn">⚠️ Nuevo</span>` : '';
     const bandPill = d.online
@@ -1766,7 +1793,12 @@ document.getElementById('deviceList').addEventListener('click', async (e) => {
 
   const cp = e.target.closest('[data-copy]');
   if (cp && cp.dataset.copy && cp.dataset.copy !== '—') {
-    navigator.clipboard.writeText(cp.dataset.copy).then(() => toast(`Copiado: ${cp.dataset.copy}`, 'info'));
+    if (window.AndroidBridge && typeof window.AndroidBridge.copyText === 'function') {
+      window.AndroidBridge.copyText(cp.dataset.copy);
+      toast(`Copiado: ${cp.dataset.copy}`, 'info');
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(cp.dataset.copy).then(() => toast(`Copiado: ${cp.dataset.copy}`, 'info'));
+    }
   }
 });
 

@@ -96,6 +96,16 @@ node server.js
 
 ---
 
+## Android App (.apk)
+
+`ping-reaper` also includes a standalone native **Android app** (under `android/`, built automatically via GitHub Actions) that runs independently on your phone without requiring a PC or Termux:
+
+1. Download **`ping-reaper-android.apk`** from the [Latest Android Release](https://github.com/moyetes800-crypto/ping-reaper/releases/tag/android-latest).
+2. Install the APK on Android 8.0+ (allow installing from your browser/files app when prompted).
+3. Connect to your ZTE Wi-Fi and sign in once — passwords are stored in a **hardware-backed Android KeyStore AES-256-GCM vault** keyed automatically per Wi-Fi network (with TLS certificate fingerprint fallback if Location/GPS is off).
+
+---
+
 ## Security & Privacy
 
 - **Localhost-only API:** The embedded HTTP server binds strictly to `127.0.0.1` on an ephemeral port and authenticates every API request with a per-launch random `X-App-Token` header.
