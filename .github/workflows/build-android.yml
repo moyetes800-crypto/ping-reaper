@@ -44,7 +44,7 @@ jobs:
           RC=$?
           cat build.log
           if [ $RC -ne 0 ]; then
-            ERR=$(grep -E "FAILURE:|What went wrong:|error:|Exception|Caused by:|> " build.log | head -n 12 | tr '\n' ' ')
+            ERR=$(grep -v "^$" build.log | tail -n 25 | tr '\n' ' ')
             echo "::error::$ERR"
           fi
           exit $RC
