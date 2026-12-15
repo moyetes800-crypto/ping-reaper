@@ -136,7 +136,10 @@ Two options are included for iOS users:
 | `index.html` | 4-tab dark UI, pure-JS ISO-18004 SVG QR generator, and live polling controller. |
 | `launch.vbs` | Silent Windows launcher (hides the Node.js console window). |
 | `Abrir_Control_WiFi.bat` | Quick-start batch wrapper. |
-| `app_icon.png` / `app_icon.ico` | Custom desktop shortcut and taskbar icon. |
+| `app_icon.png` / `app_icon.ico` | Custom desktop shortcut, Android mipmap, and iOS AppIcon. |
+| `android/` | Native Android Gradle app (Java 17, KeyStore multi-Wi-Fi vault). |
+| `ios/` | Native iOS XcodeGen app (Swift 5, WKWebView bridge, Keychain vault). |
+| `docs/Documentacion_Completa_PingReaper.pdf` | Full Spanish technical and functional documentation PDF (architecture, RF notes, multi-platform design, API reference). |
 
 ---
 
