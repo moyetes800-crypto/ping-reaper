@@ -1005,35 +1005,45 @@ final class RouterService {
             let dns6 = [wan["Dns1v6"], wan["Dns2v6"]].compactMap { $0 }.filter { !$0.isEmpty && $0 != "::" }
             let pd = wan["Pd"] ?? ""
 
+            let ponDict: [String: Any] = [
+                "rxPower": Double(opt["RxPower"] ?? "") ?? -30.0,
+                "txPower": Double(opt["TxPower"] ?? "") ?? 0.0,
+                "tempC": Double(opt["Temp"] ?? "") ?? 0.0,
+                "voltV": (Double(opt["Volt"] ?? "") ?? 0.0) / 1000.0,
+                "currentMa": Double(opt["Current"] ?? "") ?? 0.0,
+                "regStatus": Int(reg["RegStatus"] ?? "") ?? 0,
+                "los": los["LosInfo"] == "1",
+                "ponUptimeSec": Int(ponTime["PONOnTime"] ?? "") ?? 0
+            ]
+            let sysDict: [String: Any] = [
+                "model": dev["ModelName"] ?? "ZXHN F670L1FXS",
+                "manufacturer": dev["ManuFacturer"] ?? "ZTE",
+                "firmware": dev["SoftwareVer"] ?? "",
+                "hardware": dev["HardwareVer"] ?? "",
+                "serial": dev["SerialNumber"] ?? "",
+                "cpuAvg": cpuAvg,
+                "cpuCores": cores,
+                "memUsage": Int(cpu["MemUsage"] ?? "") ?? 0,
+                "uptimeSec": Int(pwr["PowerOnTime"] ?? "") ?? 0
+            ]
+            let prefix6Str = pd.isEmpty ? "" : "\(pd)/\(wan["PdLen"] ?? "64")"
+            let wanDict: [String: Any] = [
+                "status4": wan["ConnStatus"] ?? "Unknown",
+                "status6": wan["ConnStatus6"] ?? "Unknown",
+                "ip4": wan["IPAddress"] ?? "",
+                "gateway4": wan["GateWay"] ?? "",
+                "ip6": wan["Gua1"] ?? "",
+                "prefix6": prefix6Str,
+                "dns4": dns4,
+                "dns6": dns6,
+                "txBytes": Int64(wan["TxBytes"] ?? "") ?? 0,
+                "rxBytes": Int64(wan["RxBytes"] ?? "") ?? 0,
+                "uptimeSec": Int(wan["UpTime"] ?? "") ?? 0
+            ]
             return [
-                "pon": [
-                    "rxPower": Double(opt["RxPower"] ?? "") ?? -30.0,
-                    "txPower": Double(opt["TxPower"] ?? "") ?? 0.0,
-                    "tempC": Double(opt["Temp"] ?? "") ?? 0.0,
-                    "voltV": (Double(opt["Volt"] ?? "") ?? 0.0) / 1000.0,
-                    "currentMa": Double(opt["Current"] ?? "") ?? 0.0,
-                    "regStatus": Int(reg["RegStatus"] ?? "") ?? 0,
-                    "los": los["LosInfo"] == "1",
-                    "ponUptimeSec": Int(ponTime["PONOnTime"] ?? "") ?? 0
-                ],
-                "system": [
-                    "model": dev["ModelName"] ?? "ZXHN F670L1FXS",
-                    "manufacturer": dev["ManuFacturer"] ?? "ZTE",
-                    "firmware": dev["SoftwareVer"] ?? "",
-                    "hardware": dev["HardwareVer"] ?? "",
-                    "serial": dev["SerialNumber"] ?? "",
-                    "cpuAvg": cpuAvg, "cpuCores": cores,
-                    "memUsage": Int(cpu["MemUsage"] ?? "") ?? 0,
-                    "uptimeSec": Int(pwr["PowerOnTime"] ?? "") ?? 0
-                ],
-                "wan": [
-                    "status4": wan["ConnStatus"] ?? "Unknown", "status6": wan["ConnStatus6"] ?? "Unknown",
-                    "ip4": wan["IPAddress"] ?? "", "gateway4": wan["GateWay"] ?? "",
-                    "ip6": wan["Gua1"] ?? "", "prefix6": pd.isEmpty ? "" : "\(pd)/\(wan["PdLen"] ?? "64")",
-                    "dns4": dns4, "dns6": dns6,
-                    "txBytes": Int64(wan["TxBytes"] ?? "") ?? 0, "rxBytes": Int64(wan["RxBytes"] ?? "") ?? 0,
-                    "uptimeSec": Int(wan["UpTime"] ?? "") ?? 0
-                ],
+                "pon": ponDict,
+                "system": sysDict,
+                "wan": wanDict,
                 "timestamp": nowTimeStr()
             ]
         }
